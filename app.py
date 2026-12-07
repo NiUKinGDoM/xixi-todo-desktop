@@ -28,7 +28,7 @@ from tray import SW_HIDE, SW_SHOW, TrayIcon
 APP_NAME = "xixiの待办清单"
 APP_ID = "xixi-todo"
 OLD_APP_ID = "TodoGlass"          # 改名前的数据目录，用于自动迁移
-VERSION = "1.6.3"
+VERSION = "1.6.4"
 REPO = "NiUKinGDoM/xixi-todo-desktop"
 
 # 界面上显示的短名，用户可在菜单里改（小卡片标题 / 侧边栏 / 窗口标题共用）
@@ -77,7 +77,11 @@ def _migrate_old_data(old: Path, new: Path) -> None:
             return
 
         copied = 0
-        for name in ("todos.json", "groups.json", "window.json"):
+        # ★2026-12-07 补 sync.json / todos.meta.json：
+        #   只搬待办不搬同步配置，从旧名升级上来的人会莫名其妙丢掉 WebDAV 设置；
+        #   meta 不搬则本地时间戳归零，首次同步容易误判谁新、用云端覆盖本地。
+        for name in ("todos.json", "groups.json", "window.json",
+                     "sync.json", "todos.meta.json"):
             src = old / name
             dst = new / name
             if src.exists() and not dst.exists():
@@ -927,10 +931,13 @@ class Api:
                 return False, str(exc)
 
     def get_sync_config(self) -> str:
-        """返回同步配置（密码原样返回，前端设置页回显用）。"""
+        """返回同步配置。★2026-12-07 不再把密码明文塞进界面：
+        只告诉前端「有没有已保存的密码」，密码框留空即沿用（set_sync_config 已支持）。
+        """
         cfg = self._sync_cfg
         return json.dumps({
-            "url": cfg.url, "user": cfg.user, "password": cfg.password,
+            "url": cfg.url, "user": cfg.user, "password": "",
+            "hasPassword": bool(cfg.password),
             "ready": cfg.ready,
         }, ensure_ascii=False)
 
@@ -1021,6 +1028,15 @@ class Api:
                                    "count": 0, "backup": ""}, ensure_ascii=False)
 
             local_ts = webdav_sync.read_meta(self.store.path.parent)
+            # ★两端时间戳一致 = 已经同步过了，直接结束（2026-12-07）：
+            #   启动时会自动拉一次，原逻辑会让 remote_ts == local_ts 也走「本地新」反推，
+            #   等于每次开机都白传一遍，同步状态还闪一下「正在上传」。
+            #   手动点「从云端下载」(force) 不受影响 —— 那是明确要强制覆盖。
+            if (not force_download and remote_ts and remote_ts == local_ts
+                    and self.store.path.exists()):
+                self._set_sync_state("ok", "已是最新", len(items))
+                return json.dumps({"ok": True, "msg": "已是最新", "changed": False,
+                                   "count": len(items), "backup": ""}, ensure_ascii=False)
             # ★保护本地数据：本地有文件但没 meta（老版本升级 / meta 丢失）时，
             #   绝不能让云端的空数据无声覆盖掉本地已有待办 —— 判本地新，反推上去。
             #   只有用户明确点「从云端下载」(force) 才允许覆盖。

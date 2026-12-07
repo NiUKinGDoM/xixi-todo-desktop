@@ -204,19 +204,30 @@
   function loadKey(apiName, lsKey) {
     return new Promise(function (resolve) {
       var a = bridge();
+      // 没有桥接 = 浏览器调试模式，才用 localStorage。
       if (!a || typeof a[apiName] !== 'function') { resolve(localGet(lsKey)); return; }
       var settled = false;
       function done(v) { if (!settled) { settled = true; resolve(v); } }
+      // ★有桥接时读失败必须给 null，不能拿 localStorage 兜底（2026-12-07）：
+      //   桌面版 save() 只写 Python，localStorage 永远是空数组。以前这里一失败
+      //   就返回 []，启动竞态里最后一次 boot 用它把已经加载好的几十条刷成空 ——
+      //   用户看到「重启 exe 数据没了」，其实磁盘和云端都还在。
+      function failed() { done(null); }
       try {
         var r = a[apiName]();
         if (r && typeof r.then === 'function') {
-          r.then(function (raw) { done(parseJson(raw) || localGet(lsKey)); })
-           .catch(function () { done(localGet(lsKey)); });
+          r.then(function (raw) {
+            var parsed = parseJson(raw);
+            done(Array.isArray(parsed) ? parsed : null);
+          }).catch(failed);
           return;
         }
-        done(parseJson(r) || localGet(lsKey));
-      } catch (e) { done(localGet(lsKey)); }
-      setTimeout(function () { done(localGet(lsKey)); }, 1200);
+        var parsedSync = parseJson(r);
+        done(Array.isArray(parsedSync) ? parsedSync : null);
+      } catch (e) { failed(); }
+      // 1200ms 对 pywebview 首次桥接太紧：慢一点就误判失败。
+      // 失败不再拿空数据刷界面，所以这里放宽到 4 秒。
+      setTimeout(failed, 4000);
     });
   }
 
@@ -1781,21 +1792,25 @@
         if (!ok) return;
         // 备份文件可能来自旧版本或被手工改过，先过一遍清洗再进内存
         todos = normalizeTodos(incoming);
-        save();
         render();
         toast('已导入 ' + todos.length + ' 条待办');
-        // 导入是「整份替换」，如果开了云同步又不推上去，下次拉取就会被云端旧数据覆盖回来。
-        // 明确问一次，不要悄悄决定。
-        callApi('get_sync_state').then(function (raw) {
-          var st = {};
-          try { st = JSON.parse(raw || '{}'); } catch (e) { st = {}; }
-          if (!st.ready) return;
-          askConfirm('同步到云端？', '导入替换了全部待办。建议立即推到云端，否则下次拉取可能把云端旧数据覆盖回来。', '立即上传')
-            .then(function (ok) { if (ok) callApi('sync_push').then(function (r2) {
-              var rr = {}; try { rr = JSON.parse(r2 || '{}'); } catch (e) { rr = {}; }
-              toast(rr.msg || '已上传');
-            }); });
-        }).catch(function () {});
+        // ★2026-12-07：必须等写盘完成再问是否上传。
+        //   以前 save() 和「立即上传」并发，极端情况下推上去的还是旧数据。
+        return save().then(function (saved) {
+          if (saved === false) { warnSaveFailure(); return; }
+          // 导入是「整份替换」，如果开了云同步又不推上去，下次拉取就会被云端旧数据覆盖回来。
+          // 明确问一次，不要悄悄决定。
+          return callApi('get_sync_state').then(function (raw) {
+            var st = {};
+            try { st = JSON.parse(raw || '{}'); } catch (e) { st = {}; }
+            if (!st.ready) return;
+            askConfirm('同步到云端？', '导入替换了全部待办。建议立即推到云端，否则下次拉取可能把云端旧数据覆盖回来。', '立即上传')
+              .then(function (ok) { if (ok) callApi('sync_push').then(function (r2) {
+                var rr = {}; try { rr = JSON.parse(r2 || '{}'); } catch (e) { rr = {}; }
+                toast(rr.msg || '已上传');
+              }); });
+          }).catch(function () {});
+        });
       });
     });
   }
@@ -2187,6 +2202,34 @@
     }).catch(function () {});
   }
 
+  /** 启动 / 保存配置后自动拉一次。force=0 走「谁新用谁」，不会用云端旧数据盖掉本地新数据。 */
+  function autoSyncPull() {
+    return callApi('get_sync_state').then(function (raw) {
+      var st = {};
+      try { st = JSON.parse(raw || '{}'); } catch (e) { st = {}; }
+      if (!st.ready) return;
+      return callApi('sync_pull', '0').then(function (raw2) {
+        var r = {};
+        try { r = JSON.parse(raw2 || '{}'); } catch (e) { r = {}; }
+        if (r.changed) {
+          return load().then(function (data) {
+            if (!data.todos) return;  // 读失败别把界面刷空
+            todos = normalizeTodos(data.todos);
+            render();
+          });
+        }
+      }).catch(function () {});
+    }).catch(function () {}).then(function () { refreshSyncState(); });
+  }
+
+  // pywebviewready 和轮询都会触发启动流程，自动拉取只做一次。
+  var autoSynced = false;
+  function autoSyncPullOnce() {
+    if (autoSynced || !bridge()) return;
+    autoSynced = true;
+    autoSyncPull();
+  }
+
   function loadSyncConfig() {
     if (!el.syncUrl) return;
     callApi('get_sync_config').then(function (raw) {
@@ -2194,9 +2237,10 @@
       try { cfg = JSON.parse(raw || '{}'); } catch (e) { cfg = {}; }
       el.syncUrl.value = cfg.url || '';
       el.syncUser.value = cfg.user || '';
-      // 密码回显：留空表示「沿用已保存的」，避免明文反复出现在界面上
-      el.syncPass.value = cfg.password || '';
-      el.syncPass.placeholder = cfg.password ? '已保存，留空表示不修改' : '应用密码（不是登录密码）';
+      // ★2026-12-07：后端不再回传密码明文，只给 hasPassword 标记。
+      //   密码框一律留空，用户不重新输入 = 沿用已保存的密码。
+      el.syncPass.value = '';
+      el.syncPass.placeholder = cfg.hasPassword ? '已保存，留空表示不修改' : '应用密码（不是登录密码）';
       refreshSyncState();
     }).catch(function () { el.syncStatus.textContent = '读取配置失败'; });
   }
@@ -2210,6 +2254,9 @@
       try { r = JSON.parse(raw || '{}'); } catch (e) { r = {}; }
       toast(r.msg || '已保存');
       refreshSyncState();
+      // ★2026-12-07：配好就拉一次。以前只测连接，界面还是本地旧数据，
+      //   用户以为已经同步了，其实还得手动点「从云端下载」。
+      if (r.ok) autoSyncPull();
     }).catch(function () { toast('保存配置失败'); });
   });
 
@@ -2239,6 +2286,7 @@
       // ★关键：以前只调 load() 不接结果，界面还是旧数据，看着像没同步。
       if (r.changed) {
         load().then(function (data) {
+          if (!data.todos) return;  // 读取失败就别把界面刷空
           todos = normalizeTodos(data.todos);
           render();
         });
@@ -2651,6 +2699,7 @@
 
   /* ---------- 启动 ---------- */
   var bootSeq = 0;
+  var bootRetries = 0;
 
   function boot() {
     var mySeq = ++bootSeq;
@@ -2660,7 +2709,23 @@
 
     return load().then(function (data) {
       if (mySeq !== bootSeq) return;
-      todos = normalizeTodos(data.todos);
+      // ★读取失败返回 null：不能覆盖已经加载好的列表。
+      //   start() 会 boot 三次，最后一次失败时旧逻辑把界面刷空。
+      if (!data.todos) {
+        // 三次都是桥接慢/失败时不能让界面一直空着：有限次重试。
+        // 磁盘真是空列表会返回 []（成功），不会走到这里。
+        if (bootRetries < 3) {
+          bootRetries++;
+          setTimeout(function () { if (mySeq === bootSeq) boot(); }, 700);
+        }
+        return;
+      }
+      bootRetries = 0;
+      var next = normalizeTodos(data.todos);
+      // 读到空但屏幕上已有内容：多半是桥接返回了空串被误判，别清零。
+      // 正常删空后启动内存本来就是 []，这条不会误伤。
+      if (!next.length && todos.length) return;
+      todos = next;
       render();
       // 小卡片里输入框在抽屉中，别抢焦点（否则一启动就弹开抽屉）
       if (!document.body.classList.contains('mode-mini')) el.inputText.focus();
@@ -2678,6 +2743,7 @@
     window.addEventListener('pywebviewready', function () {
       boot();
       syncWindowState();
+      autoSyncPullOnce();
     });
 
     var tries = 0;
@@ -2687,6 +2753,7 @@
       if (a && typeof a.load_todos === 'function') {
         clearInterval(timer);
         boot();
+        autoSyncPullOnce();
         // 桥接就绪后必须再同步一次窗口状态：
         // initWindowUi 那次基本都拿不到 api，不同步的话开关会一直显示
         // 前端写死的默认值，跟磁盘里的真实配置对不上。
