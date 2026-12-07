@@ -1473,6 +1473,11 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.6.6', d: '2026-12-07', items: [
+      '修复重装后云同步账号密码框空白：每次打开设置页都重新读取配置',
+      '密码框恢复回显（显示为圆点），不再看着像密码丢了',
+      '桥接还没注入时读到空配置，不再覆盖已经填好的输入框'
+    ]},
     { v: 'v1.6.5', d: '2026-12-07', items: [
       '打开 exe 自动检查更新更可靠：两条启动路径都会触发、只查一次，读失败重试两次',
       '设置页新增「更新日志」入口，离线也能看每个版本改了什么',
@@ -1980,6 +1985,10 @@
     el.settingsPanel.hidden = false;
     document.body.classList.add('is-settings');
     renderSettings();
+    // ★2026-12-07：每次打开都重读同步配置。
+    //   脚本顶层那次调用时 pywebview 还没注入，读到的是空对象，
+    //   之后永不刷新 ⇒ 设置页里账号密码框永远是空的（磁盘配置其实完好）。
+    loadSyncConfig();
   }
 
   function closeSettings() {
@@ -2285,11 +2294,13 @@
     callApi('get_sync_config').then(function (raw) {
       var cfg = {};
       try { cfg = JSON.parse(raw || '{}'); } catch (e) { cfg = {}; }
-      el.syncUrl.value = cfg.url || '';
-      el.syncUser.value = cfg.user || '';
-      // ★2026-12-07：后端不再回传密码明文，只给 hasPassword 标记。
-      //   密码框一律留空，用户不重新输入 = 沿用已保存的密码。
-      el.syncPass.value = '';
+      // ★读不到配置时不要清空输入框：脚本顶层那次调用早于桥接注入，
+      //   拿到的 cfg 是 {}，直接赋值会把用户已经填好的内容抹掉。
+      if (cfg.url !== undefined) el.syncUrl.value = cfg.url || '';
+      if (cfg.user !== undefined) el.syncUser.value = cfg.user || '';
+      // ★2026-12-07：恢复回显。之前留空导致用户重装后以为密码丢了。
+      //   密码框是 type=password，界面上显示圆点，不会明文暴露在屏幕上。
+      if (cfg.password !== undefined) el.syncPass.value = cfg.password || '';
       el.syncPass.placeholder = cfg.hasPassword ? '已保存，留空表示不修改' : '应用密码（不是登录密码）';
       refreshSyncState();
     }).catch(function () { el.syncStatus.textContent = '读取配置失败'; });

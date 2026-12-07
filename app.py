@@ -28,7 +28,7 @@ from tray import SW_HIDE, SW_SHOW, TrayIcon
 APP_NAME = "xixiの待办清单"
 APP_ID = "xixi-todo"
 OLD_APP_ID = "TodoGlass"          # 改名前的数据目录，用于自动迁移
-VERSION = "1.6.5"
+VERSION = "1.6.6"
 REPO = "NiUKinGDoM/xixi-todo-desktop"
 
 # 界面上显示的短名，用户可在菜单里改（小卡片标题 / 侧边栏 / 窗口标题共用）
@@ -931,12 +931,13 @@ class Api:
                 return False, str(exc)
 
     def get_sync_config(self) -> str:
-        """返回同步配置。★2026-12-07 不再把密码明文塞进界面：
-        只告诉前端「有没有已保存的密码」，密码框留空即沿用（set_sync_config 已支持）。
+        """返回同步配置。密码照原样回显给密码框（type=password，界面上仍是圆点）：
+        2026-12-07 那版改成只回 hasPassword、框里留空，用户重装后以为账号密码全丢了 ——
+        磁盘配置其实完好。看得见「有东西」比少回传一份明文更重要。
         """
         cfg = self._sync_cfg
         return json.dumps({
-            "url": cfg.url, "user": cfg.user, "password": "",
+            "url": cfg.url, "user": cfg.user, "password": cfg.password,
             "hasPassword": bool(cfg.password),
             "ready": cfg.ready,
         }, ensure_ascii=False)
