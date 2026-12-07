@@ -7,6 +7,29 @@
 
   function run() {
     var R = [];
+    // 2026-12-07 新增：更新日志入口 + 云同步按钮精简
+    t('设置页有更新日志入口', function () {
+      return !!document.getElementById('menuChangelog');
+    });
+    t('更新日志可打开并列出版本', function () {
+      var m = document.getElementById('menuChangelog');
+      if (!m) return false;
+      m.click();
+      var mask = document.getElementById('logMask');
+      var body = document.getElementById('logBody');
+      var ok = mask && !mask.hidden && body && body.querySelectorAll('.log-ver').length >= 3;
+      var c = document.getElementById('logClose');
+      if (c) c.click();
+      return ok ? true : '弹窗没打开或没有版本条目';
+    });
+    t('云同步按钮文字精简为两字', function () {
+      var ids = ['syncSave', 'syncTest', 'syncDown', 'syncUp'];
+      for (var i = 0; i < ids.length; i++) {
+        var n = document.getElementById(ids[i]);
+        if (!n || n.textContent.trim().length !== 2) return ids[i] + ' 文案不是两字';
+      }
+      return true;
+    });
     function t(name, fn) {
       var r;
       try { r = fn(); }

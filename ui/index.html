@@ -184,6 +184,11 @@
           <span class="set-text"><b id="updateLabel">检查更新</b><small>有新版本会提示下载</small></span>
           <svg class="set-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>
         </button>
+        <button class="set-row as-btn" id="menuChangelog">
+          <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11a2 2 0 012 2V20H7a2 2 0 01-2-2V4.5z"/><path d="M8 8h7M8 11.5h7M8 15h4"/></svg></span>
+          <span class="set-text"><b>更新日志</b><small>看看每个版本改了什么</small></span>
+          <svg class="set-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>
+        </button>
       </div>
     </section>
 
@@ -199,10 +204,10 @@
           <input class="set-input" id="syncUser" type="text" autocomplete="off" spellcheck="false" placeholder="账号（邮箱）">
           <input class="set-input" id="syncPass" type="password" autocomplete="off" placeholder="应用密码（不是登录密码）">
           <div class="set-actions">
-            <button class="set-chip" id="syncSave">保存配置</button>
-            <button class="set-chip" id="syncTest">测试连接</button>
-            <button class="set-chip" id="syncDown">从云端拉取</button>
-            <button class="set-chip" id="syncUp">推到云端</button>
+            <button class="set-chip" id="syncSave">保存</button>
+            <button class="set-chip" id="syncTest">测试</button>
+            <button class="set-chip" id="syncDown">拉取</button>
+            <button class="set-chip" id="syncUp">上传</button>
           </div>
           <p class="set-hint">密码用 Windows DPAPI 加密保存。改动后 2 秒自动推到云端。</p>
         </div>
@@ -507,6 +512,17 @@
     <div class="dlg-actions">
       <button class="dlg-btn" id="updCancel">稍后</button>
       <button class="dlg-btn dlg-primary" id="updOk">立即更新</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 更新日志（内置，不依赖网络） ===== -->
+<div class="dlg-mask" id="logMask" hidden>
+  <div class="dlg log-dlg" role="dialog" aria-modal="true" aria-label="更新日志">
+    <p class="dlg-title">更新日志</p>
+    <div class="log-body" id="logBody"></div>
+    <div class="dlg-actions">
+      <button class="dlg-btn dlg-primary" id="logClose">知道了</button>
     </div>
   </div>
 </div>

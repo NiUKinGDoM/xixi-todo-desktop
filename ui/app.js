@@ -80,6 +80,7 @@
     syncStatus: $('syncStatus'),
     menuClearDone: $('menuClearDone'),
     menuUpdate: $('menuUpdate'),
+    menuChangelog: $('menuChangelog'),
     updateLabel: $('updateLabel'),
     appVersion: $('appVersion'),
     dlgMask: $('dlgMask'),
@@ -99,6 +100,9 @@
     updHint: $('updHint'),
     updOk: $('updOk'),
     updCancel: $('updCancel'),
+    logMask: $('logMask'),
+    logBody: $('logBody'),
+    logClose: $('logClose'),
     resizeGrip: $('resizeGrip'),
     settingsPanel: $('settingsPanel'),
     setBack: $('setBack'),
@@ -1467,6 +1471,43 @@
     } catch (e) { /* 存不了就算了，下次再弹 */ }
   }
 
+  /* ---------- 更新日志（内置，离线可看） ---------- */
+  var CHANGELOG = [
+    { v: 'v1.6.5', d: '2026-12-07', items: [
+      '打开 exe 自动检查更新更可靠：两条启动路径都会触发、只查一次，读失败重试两次',
+      '设置页新增「更新日志」入口，离线也能看每个版本改了什么',
+      '云同步四个按钮精简成两个字'
+    ]},
+    { v: 'v1.6.4', d: '2026-12-07', items: [
+      '新增：启动自动从云端拉取一次；填好 WebDAV 配置后立即拉取',
+      '修复：重启 exe 后待办框空白；旧版升级丢云同步配置；导入备份可能上传旧数据',
+      '优化：设置页不再明文回显密码；两端时间戳一致不再空推'
+    ]},
+    { v: 'v1.6.3', d: '2026-11-27', items: [
+      '新增 WebDAV 云同步，与手机端共用 todos.json，两端数据互通',
+      '密码 DPAPI 加密保存、覆盖前自动备份，误同步能找回',
+      '修复测试连接误报 301、手动下载反向覆盖本地数据'
+    ]}
+  ];
+
+  function openChangelog() {
+    if (!el.logBody) return;
+    el.logBody.textContent = '';
+    CHANGELOG.forEach(function (e) {
+      var box = document.createElement('div'); box.className = 'log-ver';
+      var h = document.createElement('b'); h.textContent = e.v;
+      var dt = document.createElement('i'); dt.textContent = e.d;
+      var ul = document.createElement('ul');
+      e.items.forEach(function (s) {
+        var li = document.createElement('li'); li.textContent = s;
+        ul.appendChild(li);
+      });
+      box.appendChild(h); box.appendChild(dt); box.appendChild(ul);
+      el.logBody.appendChild(box);
+    });
+    el.logMask.hidden = false;
+  }
+
   function checkUpdate(silent) {
     // 已经有一次在跑：不吞掉这次点击，而是等同一个结果。
     // 之前这里直接 return null —— 开机那次静默检查要跑好几秒，
@@ -1745,6 +1786,10 @@
       checkUpdate(false);
     });
   }
+  if (el.menuChangelog) el.menuChangelog.addEventListener('click', openChangelog);
+  if (el.logClose) el.logClose.addEventListener('click', function () { el.logMask.hidden = true; });
+  if (el.logMask) bindMaskTap(el.logMask, function () { el.logMask.hidden = true; });
+
   /* ---------- 备份 / 导入 ---------- */
   function backup() {
     var payload = JSON.stringify({ version: 3, todos: todos }, null, 2);
@@ -1898,6 +1943,11 @@
   });
 
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && el.logMask && !el.logMask.hidden) {
+      e.preventDefault();
+      el.logMask.hidden = true;
+      return;
+    }
     if (e.key === 'Escape' && el.dlgMask && !el.dlgMask.hidden) {
       e.preventDefault();
       closeDialog(null);
@@ -2732,6 +2782,25 @@
     });
   }
 
+  /** 打开 exe 自动查一次更新（静默）：有新版本由 checkUpdate 决定弹窗还是亮红点。
+   *  pywebviewready 和轮询两条启动路径都会走到，这里保证只查一次。
+   *  2026-12-07：原来只在轮询分支里延迟 1.2 秒查一次，桥接慢一点就白发；
+   *  现在两条路径都挂、延迟缩短到 600ms，读失败再重试两次。 */
+  var autoUpdateChecked = false;
+  var autoUpdateRetries = 0;
+  function autoCheckUpdateOnce() {
+    if (autoUpdateChecked || !bridge()) return;
+    autoUpdateChecked = true;
+    setTimeout(function () {
+      checkUpdate(true).then(function (data) {
+        if (!data && autoUpdateRetries < 2) {
+          autoUpdateRetries++;
+          setTimeout(function () { checkUpdate(true); }, 2000);
+        }
+      });
+    }, 600);
+  }
+
   function start() {
     // app.js 作为页面普通脚本执行时，pywebview 往往尚未注入 window.pywebview，
     // 所以先启动一次，桥接就绪后再启动一次以载入磁盘数据。
@@ -2744,6 +2813,7 @@
       boot();
       syncWindowState();
       autoSyncPullOnce();
+      autoCheckUpdateOnce();
     });
 
     var tries = 0;
@@ -2754,15 +2824,11 @@
         clearInterval(timer);
         boot();
         autoSyncPullOnce();
+        autoCheckUpdateOnce();
         // 桥接就绪后必须再同步一次窗口状态：
         // initWindowUi 那次基本都拿不到 api，不同步的话开关会一直显示
         // 前端写死的默认值，跟磁盘里的真实配置对不上。
         syncWindowState();
-        // 先拿到本地版本号，再静默检查更新。1.2 秒足够界面先稳住，
-        // 又不至于让用户等了半天才看到「发现新版本」。
-        initVersion().then(function () {
-          setTimeout(function () { checkUpdate(true); }, 1200);
-        });
       } else if (tries > 40) {
         clearInterval(timer);
       }
