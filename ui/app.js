@@ -2289,6 +2289,39 @@
     autoSyncPull();
   }
 
+  /* ★2026-12-10 周期性自动拉取（用户：「手机上改了，桌面端没动静」）。
+     原来只在启动/保存配置时拉一次（autoSynced 一辈子只跑一次），桌面端开着不动
+     就永远不知道手机改了什么 —— 必须手动点「从云端下载」或重启。
+     每 20 秒看一眼云端：只在窗口可见、没在编辑、没在手动同步时拉；
+     只有真的有变更（r.changed）才重新读盘+渲染，避免无谓闪烁。
+     走 sync_pull('0') 的「谁新用谁」口径，后端 net_lock 保证跟自动 push 串行；
+     极端情况本地新时会反推一次，幂等无害。 */
+  var syncPollingStarted = false;
+  function startSyncPolling() {
+    if (syncPollingStarted) return;   // 两条启动路径都调，只能有一个定时器
+    syncPollingStarted = true;
+    setInterval(function () {
+      if (!bridge()) return;
+      if (document.hidden) return;              // 窗口不可见不打扰
+      if (syncBusy || editingId) return;        // 正在同步/正在编辑不打断
+      callApi('get_sync_state').then(function (raw) {
+        var st = {};
+        try { st = JSON.parse(raw || '{}'); } catch (e) { return; }
+        if (!st.ready) return;
+        return callApi('sync_pull', '0').then(function (raw2) {
+          var r = {};
+          try { r = JSON.parse(raw2 || '{}'); } catch (e) { return; }
+          if (!r.changed) return;
+          return load().then(function (data) {
+            if (!data || !data.todos) return;    // 读失败别把界面刷空
+            todos = normalizeTodos(data.todos);
+            render();
+          });
+        });
+      }).catch(function () {});
+    }, 20000);
+  }
+
   function loadSyncConfig() {
     if (!el.syncUrl) return;
     callApi('get_sync_config').then(function (raw) {
@@ -2825,6 +2858,7 @@
       syncWindowState();
       autoSyncPullOnce();
       autoCheckUpdateOnce();
+      startSyncPolling();   // ★手机改了桌面能自动跟上，不用手动点下载
     });
 
     var tries = 0;
@@ -2836,6 +2870,7 @@
         boot();
         autoSyncPullOnce();
         autoCheckUpdateOnce();
+        startSyncPolling();   // ★同 pywebviewready 路径，幂等只起一个定时器
         // 桥接就绪后必须再同步一次窗口状态：
         // initWindowUi 那次基本都拿不到 api，不同步的话开关会一直显示
         // 前端写死的默认值，跟磁盘里的真实配置对不上。

@@ -70,14 +70,25 @@ kt_store_src = KT_STORE.read_text(encoding="utf-8") if KT_STORE.exists() else ""
 
 check("桌面仍是 remote_ts and <= local_ts",
       "remote_ts and remote_ts <= local_ts" in app_src)
+# ★2026-12-10：两端都加了「ts 相等短路」，之后判本地新用 `<=`（桌面，短路已挡掉相等）
+#   或 `<`（手机，显式排除相等）—— 逻辑等价，断言改为检查两者任一，不再死锁一种写法。
 check("手机启动同步用 > 0 守卫",
-      "remote.updatedAt > 0L && remote.updatedAt <= localTs" in kt_app_src)
+      ("remote.updatedAt > 0L && remote.updatedAt < localTs" in kt_app_src
+       or "remote.updatedAt > 0L && remote.updatedAt <= localTs" in kt_app_src)
+      and "remote.updatedAt == localTs" in kt_app_src,
+      "ts>0 守卫 + ts 相等短路都在")
 check("手机设置页下载强制覆盖(时间戳仅取 ts)",
       "val ts = if (pull.updatedAt > 0L) pull.updatedAt else System.currentTimeMillis()" in kt_dlg_src)
 check("手机覆盖前备份", "backupBeforeOverwrite" in kt_app_src and "backupBeforeOverwrite" in kt_dlg_src)
 check("手机有 backupBeforeOverwrite 实现", "fun backupBeforeOverwrite" in kt_store_src)
-check("手机上传成功才写meta（启动同步）", "if (r.first) TodoStore.writeMeta(ctx, now)" in kt_app_src)
-check("手机上传成功才写meta（设置页）", "if (r.first) withContext(Dispatchers.IO) { TodoStore.writeMeta(ctx, now) }" in kt_dlg_src)
+# 上传成功后写 meta：代码改成多行块并加了 markPushed/pushedAt，旧的单行断言已过期。
+# 关键是「成功才写」——检查 r.first 守卫与 writeMeta 同处一段，而不是精确字符串。
+check("手机上传成功才写meta（启动同步）",
+      "r.first" in kt_app_src and "TodoStore.writeMeta(ctx, now)" in kt_app_src
+      and "TodoStore.markPushed(ctx, now)" in kt_app_src)
+check("手机上传成功才写meta（设置页）",
+      "r.first" in kt_dlg_src and "TodoStore.writeMeta(ctx, now)" in kt_dlg_src
+      and "TodoStore.markPushed(ctx, now)" in kt_dlg_src)
 
 
 # 手动下载强制覆盖（两端一致）

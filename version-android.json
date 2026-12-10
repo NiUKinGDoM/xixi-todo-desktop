@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.3.8",
-  "version": "1.0.3.8",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.3.8/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.3.8/xixi-todo-android.apk",
-  "notes": "【修复】\n- 胶囊变长方形：shape 改超大圆角（真胶囊），回退错误的 76dp 加高\n- 拖动折射只覆盖上半：镜像层 blur 恢复官方 8dp 常驻\n\n【优化】\n- 设置页删掉整个交互分区",
-  "published": "2026-12-04T17:15:00",
-  "versionCode": 41,
-  "date": "2026-12-04"
+  "tag": "v1.0.4.8",
+  "version": "1.0.4.8",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.8/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.8/xixi-todo-android.apk",
+  "notes": "【修复】\n- 两端同步最终对齐：设置页保存配置后若本地数据更新，现在会反推上云（之前只提示不推，云端还是旧数据）\n- 上传期间又改了数据时不再用旧时间戳覆盖新时间戳，避免下次同步误判\n【优化】\n- 桌面仓库里的手机版更新清单同步到当前版本，桌面用户不会再被引导下载旧 APK",
+  "published": "2026-12-10T20:40:00",
+  "versionCode": 52,
+  "date": "2026-12-10"
 }

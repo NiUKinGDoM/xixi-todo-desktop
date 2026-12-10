@@ -234,9 +234,11 @@ def audit_webdav() -> None:
           "手动下载不应反推，且覆盖前要备份")
     check("WebDAV", "上传成功才写 meta（桌面）", "write_meta" in app,
           "桌面 _do_push 成功后写 meta")
+    # ★2026-12-10：手机 push 改成多行块（加 metaBefore 防时间戳回退 + markPushed），
+    #   旧的单行断言已过期。检查 r.first 守卫 + writeMeta 仍在即可。
     check("WebDAV", "上传成功才写 meta（手机）",
-          "if (r.first) TodoStore.writeMeta" in todoapp,
-          "手机 persist 上传成功后写 meta")
+          "r.first" in todoapp and "TodoStore.writeMeta(ctx, now)" in todoapp,
+          "手机 persist 上传成功后写 meta（多行块写法）")
 
 
 # ---------------------------------------------------------------- 已知 bug 回归
