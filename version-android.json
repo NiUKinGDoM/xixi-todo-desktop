@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.4.8",
-  "version": "1.0.4.8",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.8/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.8/xixi-todo-android.apk",
-  "notes": "【修复】\n- 两端同步最终对齐：设置页保存配置后若本地数据更新，现在会反推上云（之前只提示不推，云端还是旧数据）\n- 上传期间又改了数据时不再用旧时间戳覆盖新时间戳，避免下次同步误判\n【优化】\n- 桌面仓库里的手机版更新清单同步到当前版本，桌面用户不会再被引导下载旧 APK",
-  "published": "2026-12-10T20:40:00",
-  "versionCode": 52,
-  "date": "2026-12-10"
+  "tag": "v1.0.4.9",
+  "version": "1.0.4.9",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.9/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.9/xixi-todo-android.apk",
+  "notes": "【新增】\n- 设置页新增「外观」分区：主题三选一（跟随系统/浅色/深色）、震动反馈开关\n- 设置页新增「提醒」分区：通知权限状态 + 开启通知入口，拒绝过权限也能一键跳转系统设置\n【优化】\n- 到点提醒改成顶部悬浮横幅（heads-up）：通知渠道提到高重要性、补声音震动与提醒分类，小米/vivo 等国产 ROM 横幅正常弹出\n- 老版本已建的低重要性通知渠道自动升级，更新后横幅立刻生效",
+  "published": "2026-12-11T12:30:00",
+  "versionCode": 53,
+  "date": "2026-12-11"
 }
