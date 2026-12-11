@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.4.9",
-  "version": "1.0.4.9",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.9/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.9/xixi-todo-android.apk",
-  "notes": "【新增】\n- 设置页新增「外观」分区：主题三选一（跟随系统/浅色/深色）、震动反馈开关\n- 设置页新增「提醒」分区：通知权限状态 + 开启通知入口，拒绝过权限也能一键跳转系统设置\n【优化】\n- 到点提醒改成顶部悬浮横幅（heads-up）：通知渠道提到高重要性、补声音震动与提醒分类，小米/vivo 等国产 ROM 横幅正常弹出\n- 老版本已建的低重要性通知渠道自动升级，更新后横幅立刻生效",
-  "published": "2026-12-11T12:30:00",
-  "versionCode": 53,
+  "tag": "v1.0.4.10",
+  "version": "1.0.4.10",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.10/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.10/xixi-todo-android.apk",
+  "notes": "【新增】\n- 设置页「提醒」新增自启动/电池优化白名单入口，国产 ROM 不会再冻结到点闹钟\n- 时间/日期加减键和月份箭头支持长按连续调整，越按越快\n【优化】\n- 分钟改成 1 分钟进制（原来 5 分钟一跳）\n- 闹钟改用系统闹钟级调度（setAlarmClock），国产 ROM 更难拦截\n- 手机端新增 15 秒周期静默同步：电脑上完成待办，手机不用重启就能跟上\n【修复】\n- 手动下载后退出会把旧数据反推上云的问题\n- 双击底栏刷新与保存并发时可能读到旧文件覆盖内存的问题",
+  "published": "2026-12-11T14:10:00",
+  "versionCode": 54,
   "date": "2026-12-11"
 }
