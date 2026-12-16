@@ -28,7 +28,7 @@ from tray import SW_HIDE, SW_SHOW, TrayIcon
 APP_NAME = "xixiの待办清单"
 APP_ID = "xixi-todo"
 OLD_APP_ID = "TodoGlass"          # 改名前的数据目录，用于自动迁移
-VERSION = "1.6.7"
+VERSION = "1.6.8"
 REPO = "NiUKinGDoM/xixi-todo-desktop"
 
 # 界面上显示的短名，用户可在菜单里改（小卡片标题 / 侧边栏 / 窗口标题共用）
@@ -227,6 +227,8 @@ DEFAULT_STATE = {
     "collapse_min": True,
     "auto_collapse": False,
     "close_action": "quit",
+    # ★2026-12-16 默认不在 Windows 任务栏显示窗口按钮，只在托盘
+    "hide_taskbar": True,
     "mini": {"x": None, "y": None, "w": MINI_W, "h": MINI_H},
     "full": {"x": None, "y": None, "w": FULL_W, "h": FULL_H},
 }
@@ -268,6 +270,8 @@ def load_state() -> dict:
                     state["close_action"] = raw["close_action"]
                 if isinstance(raw.get("snap"), bool):
                     state["snap"] = raw["snap"]
+                if isinstance(raw.get("hide_taskbar"), bool):
+                    state["hide_taskbar"] = raw["hide_taskbar"]
                 if isinstance(raw.get("app_name"), str) and raw["app_name"].strip():
                     state["app_name"] = raw["app_name"].strip()[:16]
                 try:
@@ -657,6 +661,37 @@ def enable_colorkey(win) -> bool:
         return bool(ok)
     except Exception as exc:
         _log(f"colorkey layered failed: {exc}")
+        return False
+
+
+# ★2026-12-16 不在 Windows 任务栏显示窗口按钮（只在托盘）。
+# WS_EX_TOOLWINDOW = 工具窗口，系统不进任务栏/Alt-Tab；
+# WS_EX_APPWINDOW  = 强制进任务栏，必须清掉，否则 TOOLWINDOW 会被它顶回去。
+WS_EX_TOOLWINDOW = 0x00000080
+WS_EX_APPWINDOW = 0x00040000
+
+
+def hide_from_taskbar(hwnd: int, hide: bool = True) -> bool:
+    """把窗口从任务栏藏起来（只在托盘显示），或恢复显示。"""
+    if not hwnd:
+        return False
+    try:
+        ex = _u32.GetWindowLongW(ctypes.c_void_p(hwnd), GWL_EXSTYLE)
+        # GetWindowLongW 失败返回 0，别把它当成合法样式去改写
+        if not ex:
+            _log("hide_from_taskbar: GetWindowLongW failed")
+            return False
+        if hide:
+            new = (ex | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW
+        else:
+            new = (ex & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW
+        if new == ex:
+            return True
+        _u32.SetWindowLongW(ctypes.c_void_p(hwnd), GWL_EXSTYLE, new)
+        _log(f"hide_from_taskbar -> {hide} ex {hex(ex & 0xFFFFFFFF)} -> {hex(new & 0xFFFFFFFF)}")
+        return True
+    except Exception as exc:
+        _log(f"hide_from_taskbar failed: {exc}")
         return False
 
 
@@ -1407,6 +1442,7 @@ class Api:
                 "collapse_min": bool(self.state.get("collapse_min", True)),
                 "auto_collapse": bool(self.state.get("auto_collapse", False)),
                 "close_action": self.state.get("close_action", "quit"),
+                "hide_taskbar": bool(self.state.get("hide_taskbar", True)),
                 "autostart": is_autostart_enabled(),
             },
             ensure_ascii=False,
@@ -1683,6 +1719,15 @@ class Api:
         # 尺寸变了要重新裁圆角，否则裁剪区域还是旧尺寸
         shape_window(win, 22 if mode == "mini" else 14)
 
+        save_state(self.state)
+        return self.get_window_state()
+
+    def toggle_hide_taskbar(self) -> str:
+        """★2026-12-16 切换「任务栏显示」：隐藏时只在托盘，恢复时任务栏有按钮。"""
+        win = self._win()
+        new_val = not bool(self.state.get("hide_taskbar", True))
+        self.state["hide_taskbar"] = new_val
+        hide_from_taskbar(_hwnd_of(win) if win is not None else 0, new_val)
         save_state(self.state)
         return self.get_window_state()
 
@@ -2185,6 +2230,10 @@ def main() -> None:
 
         # 先把圆角裁好再定位，避免先闪一下方角
         shape_window(window, 22 if mode == "mini" else 14)
+
+        # ★2026-12-16 从 Windows 任务栏隐藏窗口按钮（只在托盘显示）
+        if state.get("hide_taskbar", True):
+            hide_from_taskbar(_hwnd_of(window), True)
 
         try:
             slot_state = state.get(mode, {})

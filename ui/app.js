@@ -110,6 +110,7 @@
     setNameSave: $('setNameSave'),
     setSnap: $('setSnap'),
     setTop: $('setTop'),
+    setHideTaskbar: $('setHideTaskbar'),
     sizeSeg: $('setSize'),
     setCount: $('setCount'),
     collapsedMark: $('collapsedMark'),
@@ -2018,6 +2019,7 @@
     }
     if (el.setSnap) el.setSnap.classList.toggle('is-on', winState.snap);
     if (el.setTop) el.setTop.classList.toggle('is-on', winState.on_top);
+    if (el.setHideTaskbar) el.setHideTaskbar.classList.toggle('is-on', winState.hide_taskbar);
     if (el.setCollapse) el.setCollapse.classList.toggle('is-on', winState.collapse_min);
     if (el.setAutoCollapse) el.setAutoCollapse.classList.toggle('is-on', winState.auto_collapse);
     if (el.closeSeg) {
@@ -2193,6 +2195,20 @@
           return;
         }
         toast(next ? '已开启开机自启动' : '已关闭开机自启动');
+      });
+    });
+  }
+
+  if (el.setHideTaskbar) {
+    el.setHideTaskbar.addEventListener('click', function () {
+      var next = !winState.hide_taskbar;
+      winState.hide_taskbar = next;
+      renderSettings();
+      callApi('toggle_hide_taskbar').then(function (raw) {
+        var st = parseState(raw);
+        if (st && typeof st.hide_taskbar === 'boolean') winState.hide_taskbar = st.hide_taskbar;
+        renderSettings();
+        toast(winState.hide_taskbar ? '已隐藏任务栏图标，从托盘唤出' : '已显示任务栏图标');
       });
     });
   }
@@ -2522,7 +2538,7 @@
 
   /* ---------- 窗口控制 ---------- */
   var winState = {
-    mode: 'mini', on_top: true, snap: true,
+    mode: 'mini', on_top: true, snap: true, hide_taskbar: true,
     app_name: 'xixiの待办', mini_preset: 1,
     collapsed: false, collapse_edge: '',
     collapse_min: true, auto_collapse: false,
@@ -2584,6 +2600,7 @@
     if (typeof st.auto_collapse === 'boolean') winState.auto_collapse = st.auto_collapse;
     if (typeof st.close_action === 'string') winState.close_action = st.close_action;
     if (typeof st.autostart === 'boolean') winState.autostart = st.autostart;
+    if (typeof st.hide_taskbar === 'boolean') winState.hide_taskbar = st.hide_taskbar;
 
     applyMode(st.mode === 'full' ? 'full' : 'mini');
     applyOnTop(st.on_top);

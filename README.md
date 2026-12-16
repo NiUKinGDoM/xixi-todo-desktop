@@ -8,7 +8,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 
 | 平台 | 当前版本 | 下载资产 | 说明 |
 |---|---|---|---|
-| **电脑版（Windows）** | **v1.6.7** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
+| **电脑版（Windows）** | **v1.6.8** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
 
 > 版本清单见 [`version.json`](version.json)。详细更新说明见
 > [GitHub Releases](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases)。
@@ -203,6 +203,11 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 ---
 
 ## 更新日志
+
+### v1.6.8
+- **新增**：隐藏 Windows 任务栏图标 —— 待办只在右下角托盘显示，点托盘图标唤出；设置页「窗口」组可随时切回
+- **优化**：任务栏显示偏好写入窗口状态，重启后保持；新开关沿用现有玻璃开关样式
+- **修复**：解决待办图标一直挂在 Windows 任务栏、看着碍眼的问题
 
 ### v1.6.7
 - **新增**：云同步每 20 秒自动检查云端 —— 手机上改了待办，桌面端开着就能自动跟上，不用再手动点「从云端下载」
