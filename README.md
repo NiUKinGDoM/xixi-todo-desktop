@@ -8,7 +8,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 
 | 平台 | 当前版本 | 下载资产 | 说明 |
 |---|---|---|---|
-| **电脑版（Windows）** | **v1.6.8** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
+| **电脑版（Windows）** | **v1.6.9** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
 
 > 版本清单见 [`version.json`](version.json)。详细更新说明见
 > [GitHub Releases](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases)。
@@ -203,6 +203,11 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 ---
 
 ## 更新日志
+
+### v1.6.9
+- **新增**：隐藏任务栏图标时，右下角托盘图标随窗口常驻，随时可唤出
+- **优化**：托盘图标创建幂等，重复调用不会叠出多个图标
+- **修复**：修好 v1.6.8 隐藏任务栏图标后托盘图标没跟上、导致找不到程序的问题
 
 ### v1.6.8
 - **新增**：隐藏 Windows 任务栏图标 —— 待办只在右下角托盘显示，点托盘图标唤出；设置页「窗口」组可随时切回

@@ -1,7 +1,7 @@
 {
-  "version": "1.6.8",
+  "version": "1.6.9",
   "date": "2026-12-16",
-  "notes": "【新增】\n- 隐藏 Windows 任务栏图标：待办只在右下角托盘显示，点托盘图标唤出；设置页「窗口」组可随时切回\n【优化】\n- 任务栏显示偏好写入窗口状态，重启后保持用户选择\n- 新开关沿用设置页现有玻璃开关样式，风格统一\n【修复】\n- 解决待办程序图标一直挂在 Windows 任务栏、看着碍眼的问题\n",
+  "notes": "【新增】\n- 隐藏任务栏图标时，右下角托盘图标随窗口常驻，随时可唤出\n【优化】\n- 托盘图标创建幂等，重复调用不会叠出多个图标\n【修复】\n- 修好 v1.6.8 隐藏任务栏图标后托盘图标没跟上、导致找不到程序的问题\n",
   "downloads": {
     "mirrors": [
       "https://ghfast.top/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",

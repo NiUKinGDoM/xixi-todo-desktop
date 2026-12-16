@@ -28,7 +28,7 @@ from tray import SW_HIDE, SW_SHOW, TrayIcon
 APP_NAME = "xixiの待办清单"
 APP_ID = "xixi-todo"
 OLD_APP_ID = "TodoGlass"          # 改名前的数据目录，用于自动迁移
-VERSION = "1.6.8"
+VERSION = "1.6.9"
 REPO = "NiUKinGDoM/xixi-todo-desktop"
 
 # 界面上显示的短名，用户可在菜单里改（小卡片标题 / 侧边栏 / 窗口标题共用）
@@ -2232,8 +2232,14 @@ def main() -> None:
         shape_window(window, 22 if mode == "mini" else 14)
 
         # ★2026-12-16 从 Windows 任务栏隐藏窗口按钮（只在托盘显示）
+        #   ★关键：隐藏任务栏后必须让托盘图标常驻，否则用户找不到程序！
+        #   原来托盘图标只在点 X 选「收进托盘」时才创建，正常运行时没有。
         if state.get("hide_taskbar", True):
             hide_from_taskbar(_hwnd_of(window), True)
+            try:
+                api._ensure_tray()
+            except Exception as exc:
+                _log(f"tray ensure on shown failed: {exc}")
 
         try:
             slot_state = state.get(mode, {})
