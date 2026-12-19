@@ -1474,6 +1474,10 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.7.1', d: '2026-12-20', items: [
+      '后台降频：收起成贴边小条时停止云同步轮询与状态检查的网络请求，展开后立刻补一次同步',
+      '换电脑后重建打包环境，安装包重新编译'
+    ]},
     { v: 'v1.7.0', d: '2026-12-20', items: [
       '换电脑后重建打包环境，安装包重新编译，功能与 v1.6.9 一致',
       '集成测试改为显式等待 JS 桥接就绪，环境不兼容时给出明确提示、不再误报功能失败',
@@ -2334,29 +2338,32 @@
      走 sync_pull('0') 的「谁新用谁」口径，后端 net_lock 保证跟自动 push 串行；
      极端情况本地新时会反推一次，幂等无害。 */
   var syncPollingStarted = false;
+  /** 云同步轮询单次动作。收起/后台时不发网络请求，展开时由 applyCollapsed 立即补一次。 */
+  function pollSyncOnce() {
+    if (!bridge()) return;
+    if (document.hidden) return;              // 窗口不可见不打扰
+    if (winState.collapsed) return;           // ★收起成小条时不做网络往返（后台降频）
+    if (syncBusy || editingId) return;        // 正在同步/正在编辑不打断
+    callApi('get_sync_state').then(function (raw) {
+      var st = {};
+      try { st = JSON.parse(raw || '{}'); } catch (e) { return; }
+      if (!st.ready) return;
+      return callApi('sync_pull', '0').then(function (raw2) {
+        var r = {};
+        try { r = JSON.parse(raw2 || '{}'); } catch (e) { return; }
+        if (!r.changed) return;
+        return load().then(function (data) {
+          if (!data || !data.todos) return;    // 读失败别把界面刷空
+          todos = normalizeTodos(data.todos);
+          render();
+        });
+      });
+    }).catch(function () {});
+  }
   function startSyncPolling() {
     if (syncPollingStarted) return;   // 两条启动路径都调，只能有一个定时器
     syncPollingStarted = true;
-    setInterval(function () {
-      if (!bridge()) return;
-      if (document.hidden) return;              // 窗口不可见不打扰
-      if (syncBusy || editingId) return;        // 正在同步/正在编辑不打断
-      callApi('get_sync_state').then(function (raw) {
-        var st = {};
-        try { st = JSON.parse(raw || '{}'); } catch (e) { return; }
-        if (!st.ready) return;
-        return callApi('sync_pull', '0').then(function (raw2) {
-          var r = {};
-          try { r = JSON.parse(raw2 || '{}'); } catch (e) { return; }
-          if (!r.changed) return;
-          return load().then(function (data) {
-            if (!data || !data.todos) return;    // 读失败别把界面刷空
-            todos = normalizeTodos(data.todos);
-            render();
-          });
-        });
-      }).catch(function () {});
-    }, 20000);
+    setInterval(pollSyncOnce, 20000);
   }
 
   function loadSyncConfig() {
@@ -2682,7 +2689,11 @@
     // 用户以为界面卡住了
     if (on) { closeSettings(); closeComposer(); }
     // 展开回来重新开始空闲计时；收起时自然停表
-    if (!on) resetIdleTimer();
+    if (!on) {
+      resetIdleTimer();
+      // ★收起期间跳过了云同步轮询，展开后立刻补一次，手机上改的待办马上跟上
+      pollSyncOnce();
+    }
   }
 
   function expandFromEdge() {
@@ -2767,6 +2778,7 @@
      只在「贴边自动收起」开着时才需要（其它路径都有返回值）。 */
   setInterval(function () {
     if (!winState.auto_collapse) return;
+    if (winState.collapsed) return;  // ★已收起就不用反复对状态（收起态由点击/快捷键主动解除）
     callApi('get_collapsed_state').then(function (raw) {
       var st = parseState(raw);
       if (!st) return;
