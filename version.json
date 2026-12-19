@@ -1,7 +1,7 @@
 {
-  "version": "1.6.9",
-  "date": "2026-12-16",
-  "notes": "【新增】\n- 隐藏任务栏图标时，右下角托盘图标随窗口常驻，随时可唤出\n【优化】\n- 托盘图标创建幂等，重复调用不会叠出多个图标\n【修复】\n- 修好 v1.6.8 隐藏任务栏图标后托盘图标没跟上、导致找不到程序的问题\n",
+  "version": "1.7.0",
+  "date": "2026-12-20",
+  "notes": "【优化】\n- 换电脑后重建打包环境，安装包重新编译，功能与 v1.6.9 一致\n- 集成测试改为显式等待 JS 桥接就绪，环境不兼容时给出明确提示、不再误报功能失败\n- 校正 README 中测试项数与安卓最低系统版本（API 24）的描述\n【修复】\n- 双端一致性巡检：更新手机端顶栏计数断言，对齐 v1.0.4.7 起移除「未完成 N」计数框的设计\n",
   "downloads": {
     "mirrors": [
       "https://ghfast.top/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",

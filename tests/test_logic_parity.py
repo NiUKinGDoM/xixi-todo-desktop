@@ -14,6 +14,7 @@ JS = ROOT / "ui/app.js"
 KT_APP = ROOT.parent / "todo-android/app/src/main/java/com/xixi/todo/nativeapp/ui/TodoApp.kt"
 KT_SCREEN = ROOT.parent / "todo-android/app/src/main/java/com/xixi/todo/nativeapp/ui/TodoScreens.kt"
 KT_STORE = ROOT.parent / "todo-android/app/src/main/java/com/xixi/todo/nativeapp/data/TodoStore.kt"
+KT_CHROME = ROOT.parent / "todo-android/app/src/main/java/com/xixi/todo/nativeapp/ui/TodoChrome.kt"
 KT_QUICK = ROOT.parent / "todo-android/app/src/main/java/com/xixi/todo/nativeapp/data/QuickInput.kt"
 KT_DIALOG = ROOT.parent / "todo-android/app/src/main/java/com/xixi/todo/nativeapp/ui/TodoDialogs.kt"
 
@@ -32,6 +33,7 @@ js = read(JS)
 kta = read(KT_APP)
 kts = read(KT_SCREEN)
 kstore = read(KT_STORE)
+ktc = read(KT_CHROME)
 kquick = read(KT_QUICK)
 kdlg = read(KT_DIALOG)
 
@@ -83,9 +85,12 @@ check("手机排序含 order", "it.order ?: Int.MAX_VALUE" in kta)
 check("桌面 Math.round 进度", "Math.round" in js and "sDone / sTotal" in js)
 check("手机 round 进度", "kotlin.math.round(" in kts)
 
-# 6) 顶栏计数含置顶
+# 6) 顶栏计数口径：桌面保留未完成计数；手机 v1.0.4.7 起按用户要求去掉数量框，
+#    这是有意的设计差异，不再要求两端顶栏都计数。
 check("桌面计数含置顶", "!x.done" in js)
-check("手机计数含置顶", 'count = todos.count { !it.done }' in kta)
+check("手机顶栏不再显示未完成计数",
+      'count = todos.count { !it.done }' not in kta
+      and "用户要求去掉顶栏「未完成 N」数量框" in ktc)
 
 # 7) 清空 n=0 提示
 check("桌面清空 n=0 提示", "没有已完成的待办" in js)

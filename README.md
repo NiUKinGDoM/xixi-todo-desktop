@@ -8,7 +8,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 
 | 平台 | 当前版本 | 下载资产 | 说明 |
 |---|---|---|---|
-| **电脑版（Windows）** | **v1.6.9** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
+| **电脑版（Windows）** | **v1.7.0** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
 
 > 版本清单见 [`version.json`](version.json)。详细更新说明见
 > [GitHub Releases](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases)。
@@ -204,6 +204,12 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 
 ## 更新日志
 
+### v1.7.0
+- **优化**：换电脑后重建打包环境，安装包重新编译，功能与 v1.6.9 一致
+- **优化**：集成测试改为显式等待 JS 桥接就绪，环境不兼容时给出明确提示、不再误报功能失败
+- **优化**：校正 README 中测试项数与安卓最低系统版本（API 24）的描述
+- **修复**：双端一致性巡检更新手机端顶栏计数断言，对齐 v1.0.4.7 起移除「未完成 N」计数框的设计
+
 ### v1.6.9
 - **新增**：隐藏任务栏图标时，右下角托盘图标随窗口常驻，随时可唤出
 - **优化**：托盘图标创建幂等，重复调用不会叠出多个图标
@@ -294,12 +300,23 @@ run_tests.bat
 
 | 测试 | 覆盖 | 数量 |
 |---|---|---|
-| `tests/smoke.js`（Chrome headless 注入） | 增删改查、快速语法、筛选排序、统计、重复周期、设置页、拖拽排序（真实事件）、动画与脏数据容错 | 148 项 |
+| `tests/smoke.js`（Chrome headless 注入） | 增删改查、快速语法、筛选排序、统计、重复周期、设置页、拖拽排序（真实事件）、动画与脏数据容错 | 151 项 |
 | `test_window.py`（无需 GUI） | 模式切换、位置快照、置顶、状态落盘、屏幕边界、收起/展开、自启动注册表守卫 | 66 项 |
 | `test_features.py`（无需 GUI） | 文件存储、备份导出/导入、提醒判定与宽限期、更新日期键 | 43 项 |
-| `test_integration.py`（真实 WebView2） | Store 读写、损坏数据容错、JS↔Python 桥接、启动加载、交互后落盘 | 16 项 |
+| `test_integration.py`（真实 WebView2） | Store 读写、损坏数据容错、JS↔Python 桥接、启动加载、交互后落盘 | 9 项（含 1 项桥接就绪检查） |
 
-合计 **273 项**。另有 `tests/gui_*.py` 一组真实窗口探针：交互巡检、按钮命中、
+合计 **269 项**。集成测试退出码：`0` 全过 / `1` 功能失败 / `2` 环境未就绪（WebView2 与 pywebview 不兼容，JS 未注入，桥接断言未执行，功能代码未经此测试验证）。
+
+实测记录（2026-12-19）：本机 Edge WebView2 Runtime 159 下 JS 注入不工作（页面 HTML 返回 200，但 `js_api` / `load_todos` 零调用，连内联 `<script>` 都不执行）。已穷举验证：
+
+- pywebview `6.2.1 / 6.1 / 5.4` 三个版本均失败；
+- 清理残留进程、独立 `storage_path`、远程调试端口均无效；
+- 换 `gui='mshtml'`：`loaded` 事件正常、桥接可通，但 IE 内核跑不了现代前端（DOM 为 0）；
+- 下载微软官方**固定版 Runtime 151**（SHA-256 与官方一致）后用 `WEBVIEW2_RUNTIME_PATH` / `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` 指定，均报 `Couldn't find a compatible Webview2 Runtime installation`（固定版在本机初始化失败）。
+
+**结论**：这是 pywebview 事件通知机制与本机 WebView2 的兼容问题，连最简内联 HTML 都复现，与本项目代码无关。降级 pywebview、换固定版 Runtime 都无效，主环境保持 6.2.1。此环境下集成测试的桥接断言无法执行（退出码 2）；功能请通过前端 smoke（Chrome headless）与双端巡检验证。换台 WebView2 正常的机器即可跑通该集成测试。
+
+另有 `tests/gui_*.py` 一组真实窗口探针：交互巡检、按钮命中、
 文件对话框、动效量化、性能基线、开关状态同步、含 GUI 的更新/安装流程等。
 
 ### 双端一致性与 Bug 巡检
@@ -307,7 +324,7 @@ run_tests.bat
 一个入口检查电脑版与手机版是否对齐，并扫已知坑位：
 
 ```bash
-python tests/parity_audit.py            # 静态巡检（67 项：模型/功能/WebDAV/回归；加 --tests 共 75 项）
+python tests/parity_audit.py            # 静态巡检（76 项：模型/功能/WebDAV/回归；加 --tests 共 84 项）
 python tests/parity_audit.py --tests    # 附带跑 8 套现有对照测试（推荐）
 python tests/parity_audit.py --json     # 机器可读输出，便于 CI
 ```
@@ -356,7 +373,7 @@ todo-glass/
 │   ├── preview.png        完整视图预览
 │   └── preview-settings.png 设置页预览
 ├── tests/
-│   ├── smoke.js           前端冒烟测试用例（148 项）
+│   ├── smoke.js           前端冒烟测试用例（151 项）
 │   ├── make-test.js       生成注入测试副本
 │   ├── gui_audit.py       真实窗口交互一条龙巡检
 │   ├── gui_perf.py        列表渲染性能基线

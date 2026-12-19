@@ -34,6 +34,7 @@ ISCC_CANDIDATES = [
     Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Inno Setup 6" / "ISCC.exe",
     Path(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"),
     Path(r"C:\Program Files\Inno Setup 6\ISCC.exe"),
+    Path(r"D:\Inno Setup 6\ISCC.exe"),  # 换机后本机装这里
 ]
 
 APP_DISPLAY_NAME = "xixiの待办"
