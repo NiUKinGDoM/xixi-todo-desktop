@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.4.10",
-  "version": "1.0.4.10",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.10/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.4.10/xixi-todo-android.apk",
-  "notes": "【新增】\n- 设置页「提醒」新增自启动/电池优化白名单入口，国产 ROM 不会再冻结到点闹钟\n- 时间/日期加减键和月份箭头支持长按连续调整，越按越快\n【优化】\n- 分钟改成 1 分钟进制（原来 5 分钟一跳）\n- 闹钟改用系统闹钟级调度（setAlarmClock），国产 ROM 更难拦截\n- 手机端新增 15 秒周期静默同步：电脑上完成待办，手机不用重启就能跟上\n【修复】\n- 手动下载后退出会把旧数据反推上云的问题\n- 双击底栏刷新与保存并发时可能读到旧文件覆盖内存的问题",
-  "published": "2026-12-11T14:10:00",
-  "versionCode": 54,
-  "date": "2026-12-11"
+  "tag": "v1.0.5.1",
+  "version": "1.0.5.1",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.1/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.1/xixi-todo-android.apk",
+  "notes": "【优化】\n- 卡片日期胶囊补「明天」显示，与原列表口径一致\n【修复】\n- 月视图翻月时选中日按「日」clamp 到目标月，修复从 31 日翻到短月时日历与下方列表错位\n- 卡片视图多选「全选」按当前页可见范围（星标/计划=未完成，已完成=已完成），不再选入看不见的条目\n- 周视图与月视图「今天」高亮统一用当天日期字符串基准，跨零点不再错位",
+  "published": "2026-12-25T22:55:00",
+  "versionCode": 56,
+  "date": "2026-12-25"
 }

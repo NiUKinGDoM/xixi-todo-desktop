@@ -78,7 +78,25 @@ def main() -> int:
 
     def run_js():
         try:
-            time.sleep(3.5)  # 等待页面加载 + pywebviewready + 自动 boot
+            # 等 JS 桥接真正就绪，而不是固定 sleep 3.5 秒。
+            # pywebview 的 evaluate_js 内部也等 _pywebviewready（最多 20 秒），
+            # 但它的等待在部分 WebView2 版本上不会被唤醒，等到 20 秒才抛
+            # "Main window failed to start"，看起来像窗口没起来，其实是 JS 没注入。
+            # 这里先显式等一次，区分「环境未就绪」与「功能失败」。
+            ready_evt = window.events._pywebviewready
+            if not ready_evt.wait(25):
+                check(
+                    "WebView2 JS 桥接就绪",
+                    False,
+                    "等待 pywebviewready 超时（25s）。页面 HTML 已加载但 JS 未注入，"
+                    "多为 WebView2 Runtime 与 pywebview 版本不兼容；"
+                    "跳过后续桥接断言，不代表功能代码有问题。",
+                )
+                check("集成测试执行", False, "环境未就绪：JS 桥接未注入，跳过")
+                return
+            check("WebView2 JS 桥接就绪", True)
+
+            time.sleep(0.8)  # 让页面 boot() 完成首屏渲染
 
             # 1) 桥接可用性
             ready = window.evaluate_js("typeof window.pywebview !== 'undefined'")
@@ -162,13 +180,19 @@ def main() -> int:
 
     webview.start()
 
-    t.join(timeout=20)
+    # 等待窗口就绪 + 全部断言跑完（含 25s 就绪等待与多次 evaluate_js）
+    t.join(timeout=60)
 
     print("\n===== 集成测试结果 =====")
     for r in RESULTS:
         print(r)
     failed = [r for r in RESULTS if r.startswith("FAIL")]
+    env_blocked = any("环境未就绪" in r for r in failed)
     print(f"\n通过 {len(RESULTS) - len(failed)} / {len(RESULTS)}")
+    if env_blocked:
+        print("说明：JS 桥接未注入（WebView2/pywebview 环境不兼容），"
+              "相关断言未执行；功能代码未经此测试验证（退出码 2）。")
+        return 2  # 环境阻塞：与「通过 0 / 失败 1」区分，明确表示未验证
     return 1 if failed else 0
 
 

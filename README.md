@@ -8,7 +8,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 
 | 平台 | 当前版本 | 下载资产 | 说明 |
 |---|---|---|---|
-| **电脑版（Windows）** | **v1.7.1** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
+| **电脑版（Windows）** | **v1.8.0** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
 
 > 版本清单见 [`version.json`](version.json)。详细更新说明见
 > [GitHub Releases](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases)。
@@ -203,6 +203,13 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 ---
 
 ## 更新日志
+
+### v1.8.0
+- **新增**：设置「视图」分区新增「卡片视图」开关，开启后切换卡片式首页（星标 / 计划 / 已完成），侧栏导航同步换成三段菜单；关闭时完整保留原界面
+- **新增**：新增「分类功能」开关，待办可归入 8 类，添加与编辑弹窗支持分类选择，双端 WebDAV 同步不丢字段
+- **新增**：卡片视图支持分类胶囊筛选、两列卡片瀑布流、周/月/年/全部四种日历视图与已完成页，任务行复用原列表组件
+- **优化**：卡片视图沿用原桌面玻璃材质、配色、圆角与字号，只换布局不换设计语言
+- **修复**：卡片视图与分类开关状态随窗口状态持久化，重启后保持
 
 ### v1.7.1
 - **优化**：后台降频 —— 收起成贴边小条时停止云同步轮询与状态检查的网络请求，展开后立刻补一次同步

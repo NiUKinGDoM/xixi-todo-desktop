@@ -130,6 +130,22 @@
     </section>
 
     <section class="set-group">
+      <p class="set-group-label">视图</p>
+      <div class="set-list">
+        <div class="set-row">
+          <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>
+          <span class="set-text"><b>卡片视图</b><small>开启后切换为卡片式首页与日历视图，底栏同步变更</small></span>
+          <button class="switch" id="setCardView" role="switch" aria-checked="false"><i></i></button>
+        </div>
+        <div class="set-row">
+          <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h16M4 17.5h10"/><circle cx="18" cy="17.5" r="2.5"/></svg></span>
+          <span class="set-text"><b>分类功能</b><small>待办可归入分类，双端同步不丢字段</small></span>
+          <button class="switch" id="setCategoryOn" role="switch" aria-checked="true"><i></i></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="set-group">
       <p class="set-group-label">窗口</p>
       <div class="set-list">
         <div class="set-row">
@@ -263,7 +279,7 @@
       </div>
     </div>
 
-    <nav class="nav">
+    <nav class="nav" id="navNormal">
       <button class="nav-item is-active" data-filter="all">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
         <span>全部</span>
@@ -288,6 +304,21 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.4 12.2l2.5 2.5 4.7-5"/></svg>
         <span>已完成</span>
         <em class="nav-count" id="countDone">0</em>
+      </button>
+    </nav>
+
+    <nav class="nav nav-card" id="navCard" hidden>
+      <button class="nav-item is-active" data-cardtab="star">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>
+        <span>星标</span>
+      </button>
+      <button class="nav-item" data-cardtab="plan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+        <span>计划</span>
+      </button>
+      <button class="nav-item" data-cardtab="done">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.4 12.2l2.5 2.5 4.7-5"/></svg>
+        <span>已完成</span>
       </button>
     </nav>
 
@@ -366,6 +397,10 @@
                 <option value="monthly">每月</option>
                 <option value="yearly">每年</option>
               </select>
+            </label>
+            <label class="category-field" id="categoryField" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h16M4 17.5h10"/><circle cx="18" cy="17.5" r="2.5"/></svg>
+              <select id="inputCategory" aria-label="分类"></select>
             </label>
             <span class="parse-hint" id="parseHint" hidden></span>
           </div>
@@ -468,6 +503,11 @@
           </select>
         </label>
       </div>
+
+      <label class="field" id="editCategoryField" hidden>
+        <span class="field-label">分类</span>
+        <select id="editCategory" class="plain-input"></select>
+      </label>
 
       <label class="field">
         <span class="field-label">备注</span>

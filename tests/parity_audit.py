@@ -85,7 +85,7 @@ def model_fields_kt() -> set[str]:
 def model_fields_js() -> set[str]:
     # 桌面 normalizeTodos 里逐字段读取；也接受 toTodo 构造
     s = text("桌面 app.js")
-    fields = set(re.findall(r"\b(?:id|title|priority|due|time|repeat|note|done|createdAt|pinned|order|doneAt|doneCount)\b", s))
+    fields = set(re.findall(r"\b(?:id|title|priority|due|time|repeat|note|done|createdAt|pinned|order|doneAt|doneCount|category)\b", s))
     return fields
 
 
@@ -93,14 +93,14 @@ def audit_model() -> None:
     kt = model_fields_kt()
     js = model_fields_js()
     required = {"id", "title", "priority", "due", "time", "repeat", "note",
-                "done", "createdAt", "pinned", "order", "doneAt", "doneCount"}
+                "done", "createdAt", "pinned", "order", "doneAt", "doneCount", "category"}
     check("数据模型", "手机 Todo 字段齐全", required <= kt,
           f"缺: {sorted(required - kt)}")
     check("数据模型", "桌面引用全部核心字段", required <= js,
           f"缺: {sorted(required - js)}")
-    # 桌面 JS 动态语言无法静态列全字段，重点校验两端都要用到的 13 个字段在手机序列化里齐全
+    # 桌面 JS 动态语言无法静态列全字段，重点校验两端都要用到的 14 个字段在手机序列化里齐全
     s = text("手机 TodoStore.kt")
-    check("数据模型", "手机 toJson 序列化 13 字段",
+    check("数据模型", "手机 toJson 序列化 14 字段",
           all(re.search(rf'put\("{f}"', s) for f in required),
           "toJson 必须写入全部字段，否则云端同步丢字段")
 

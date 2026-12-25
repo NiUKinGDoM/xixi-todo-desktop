@@ -20,6 +20,25 @@
   // 从空列表（比如「已完成」）切回有内容的筛选时整列表都会重播一遍，像刷新。
   var enterIds = {};
   var leavingIds = {};
+  // 卡片视图状态（与手机端一致：星标 / 计划 / 已完成）
+  var cardTab = 'star';
+  var cardSelCat = '';
+  var cardPlan = 'week';
+  var cardAnchor = new Date();
+  var cardSelDay = '';
+  // ★分类定义：顺序与配色与手机端 CardView.kt / TodoDialogs.kt 完全一致
+  var CATEGORIES = [
+    { name: '收集箱', color: '#4B82DC' },
+    { name: '自媒体', color: '#F39942' },
+    { name: '工作', color: '#D64BD6' },
+    { name: '看书', color: '#4C97A8' },
+    { name: '电影', color: '#4CCB78' },
+    { name: '购物', color: '#B98F6C' },
+    { name: '生活', color: '#6BA8E8' },
+    { name: '学习', color: '#9B8CE8' }
+  ];
+  var DAY_COLORS = ['#9B8CE8', '#4C97A8', '#F39942', '#4C97A8', '#E86FA0', '#F39942', '#F0A44B'];
+  var WEEK_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
   /* ---------- DOM ---------- */
   var $ = function (id) { return document.getElementById(id); };
@@ -121,7 +140,15 @@
     miniCount: $('miniCount'),
     miniFill: $('miniFill'),
     miniStat: $('miniStat'),
-    chips: $('filterChips')
+    chips: $('filterChips'),
+    navCard: $('navCard'),
+    navNormal: $('navNormal'),
+    inputCategory: $('inputCategory'),
+    editCategory: $('editCategory'),
+    categoryField: $('categoryField'),
+    editCategoryField: $('editCategoryField'),
+    setCardView: $('setCardView'),
+    setCategoryOn: $('setCategoryOn')
   };
 
   /* ---------- 桌面桥接 ---------- */
@@ -543,7 +570,402 @@
     return FILTER_TITLE[filter];
   }
 
+
+  /* ============================================================
+     卡片视图（2026-12-25）：与手机端同一套布局语言，任务行 100% 复用 buildItem，
+     原勾选/置顶/编辑/删除事件委托全部生效。
+     ============================================================ */
+  function catColor(name) {
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      if (CATEGORIES[i].name === name) return CATEGORIES[i].color;
+    }
+    return CATEGORIES[0].color;
+  }
+  function todoCat(t) {
+    return winState.category_on ? (t.category || CATEGORIES[0].name) : '';
+  }
+  function addDays(base, n) {
+    var d = new Date(base.getTime());
+    d.setDate(d.getDate() + n);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function cgroupNode(title, color, rightText, items, addAttr, moreAttr, moreText) {
+    var li = document.createElement('li');
+    li.className = 'cgroup';
+    li.setAttribute('style', '--cc:' + color);
+
+    var head = document.createElement('div');
+    head.className = 'cgroup-head';
+    var dot = document.createElement('span');
+    dot.className = 'cat-dot';
+    head.appendChild(dot);
+    var t = document.createElement('span');
+    t.textContent = title;
+    head.appendChild(t);
+    if (rightText) {
+      var n = document.createElement('span');
+      n.className = 'cgn';
+      n.textContent = rightText;
+      head.appendChild(n);
+    }
+    if (addAttr) {
+      var add = document.createElement('button');
+      add.className = 'cg-add';
+      add.type = 'button';
+      add.textContent = '+';
+      add.title = '添加待办';
+      add.setAttribute('data-cadd', addAttr);
+      head.appendChild(add);
+    }
+    li.appendChild(head);
+
+    var ul = document.createElement('ul');
+    ul.className = 'cgroup-list';
+    items.forEach(function (task) { ul.appendChild(buildItem(task)); });
+    li.appendChild(ul);
+
+    if (moreAttr) {
+      var more = document.createElement('button');
+      more.className = 'cgroup-more';
+      more.type = 'button';
+      more.textContent = moreText || '点开查看';
+      more.setAttribute('data-copen', moreAttr);
+      li.appendChild(more);
+    }
+    return li;
+  }
+
+  function cardBar(inner) {
+    var li = document.createElement('li');
+    li.className = 'cbar';
+    li.innerHTML = inner;
+    return li;
+  }
+
+  function catChipsNode() {
+    var h = '<div class="cat-chips">';
+    CATEGORIES.forEach(function (c) {
+      var on = cardSelCat === c.name;
+      h += '<button type="button" class="cat-chip' + (on ? ' is-active' : '')
+        + '" style="--cc:' + c.color + '" data-cat="' + c.name + '">'
+        + '<span class="cat-dot"></span>' + c.name + '</button>';
+    });
+    h += '</div>';
+    return cardBar(h);
+  }
+
+  function renderStarCards(frag) {
+    if (winState.category_on) frag.appendChild(catChipsNode());
+    var grid = document.createElement('li');
+    grid.className = 'cgrid';
+    grid.setAttribute('role', 'presentation');
+    var active = todos.filter(function (t) { return !t.done; });
+    var cats = CATEGORIES;
+
+    if (winState.category_on && cardSelCat && catColor(cardSelCat)) {
+      // 筛选态：单卡铺满宽度，逐条显示
+      var list = active.filter(function (t) { return todoCat(t) === cardSelCat; });
+      var doneCnt = todos.filter(function (t) { return todoCat(t) === cardSelCat && t.done; }).length;
+      var c = cgroupNode(cardSelCat, catColor(cardSelCat), (list.length) + '/' + (list.length + doneCnt),
+        list, cardSelCat, '', '');
+      c.style.gridColumn = '1 / -1';
+      grid.appendChild(c);
+    } else if (winState.category_on) {
+      // 两列贪心分列：按估算高度把分类放到较矮的一列
+      var cols = [[], []];
+      var heights = [0, 0];
+      var counts = {};
+      cats.forEach(function (x) {
+        counts[x.name] = active.filter(function (t) { return todoCat(t) === x.name; }).length;
+      });
+      cats.forEach(function (x) {
+        var cnt = counts[x.name];
+        var est = cnt === 0 ? 46 : 36 + Math.min(cnt, 6) * 48 + 34;
+        var target = heights[0] <= heights[1] ? 0 : 1;
+        cols[target].push(x);
+        heights[target] += est + 12;
+      });
+      cols.forEach(function (col) {
+        var wrap = document.createElement('div');
+        col.forEach(function (x) {
+          var list = active.filter(function (t) { return todoCat(t) === x.name; });
+          var doneCnt = todos.filter(function (t) { return todoCat(t) === x.name && t.done; }).length;
+          wrap.appendChild(cgroupNode(x.name, x.color, list.length + '/' + (list.length + doneCnt) + ' >',
+            list.slice(0, 6), x.name,
+            list.length > 6 ? x.name : '',
+            list.length > 6 ? '还有 ' + (list.length - 6) + ' 项 · 点开筛选' : ''));
+        });
+        grid.appendChild(wrap);
+      });
+    } else {
+      // 分类关闭：星标 / 其他待办
+      var pinned = active.filter(function (t) { return t.pinned; });
+      var others = active.filter(function (t) { return !t.pinned; });
+      grid.appendChild(cgroupNode('星标', '#2f6bff', pinned.length + ' 项', pinned, '', '', ''));
+      grid.appendChild(cgroupNode('其他待办', '#4B82DC', others.length + ' 项', others, '', '', ''));
+    }
+    frag.appendChild(grid);
+    if (!active.length && !cardSelCat) {
+      frag.appendChild(cardBar('<div style="padding:14px 4px;color:var(--ink-3);font-size:12px">还没有待办，在上方输入第一条吧</div>'));
+    }
+  }
+
+  function renderPlanCards(frag) {
+    var seg = '<div class="plan-seg">';
+    [['week', '周'], ['month', '月'], ['year', '年'], ['all', '全部']].forEach(function (p) {
+      seg += '<button type="button" data-plan="' + p[0] + '" class="' + (cardPlan === p[0] ? 'is-active' : '') + '">' + p[1] + '</button>';
+    });
+    seg += '</div>';
+    var title = '', sub = '';
+    if (cardPlan === 'week') {
+      var mon = new Date(cardAnchor.getTime());
+      mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+      var sun = new Date(mon.getTime()); sun.setDate(sun.getDate() + 6);
+      title = (mon.getMonth() + 1) + '月' + mon.getDate() + '日–' + (sun.getMonth() + 1) + '月' + sun.getDate() + '日';
+      sub = mon.getFullYear() + '年';
+    } else if (cardPlan === 'month') {
+      title = cardAnchor.getFullYear() + '年' + (cardAnchor.getMonth() + 1) + '月';
+    } else if (cardPlan === 'year') {
+      title = cardAnchor.getFullYear() + '年';
+    } else {
+      title = '全部待办';
+    }
+    var nav = cardPlan === 'all' ? '' :
+      '<button type="button" data-shift="-1" title="上一页">‹</button>' +
+      '<button type="button" data-shift="0" title="回到今天">' + (cardPlan === 'year' ? '今年' : '今天') + '</button>' +
+      '<button type="button" data-shift="1" title="下一页">›</button>';
+    frag.appendChild(cardBar('<div class="plan-head"><span class="plan-title">' + title + '</span>'
+      + '<span class="plan-sub">' + sub + '</span>' + seg
+      + '<span class="plan-nav">' + nav + '</span></div>'));
+
+    var grid = document.createElement('li');
+    grid.className = 'cgrid';
+    grid.setAttribute('role', 'presentation');
+    var t = todayStr();
+
+    if (cardPlan === 'week') {
+      var mon2 = new Date(cardAnchor.getTime());
+      mon2.setDate(mon2.getDate() - ((mon2.getDay() + 6) % 7));
+      var week = document.createElement('div');
+      week.className = 'cgroup';
+      week.style.gridColumn = '1 / -1';
+      for (var i = 0; i < 7; i++) {
+        var d = new Date(mon2.getTime()); d.setDate(d.getDate() + i);
+        var ds = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        var dayAll = todos.filter(function (x) { return x.due === ds; });
+        var row = document.createElement('div');
+        row.className = 'cweek-row' + (ds === t ? ' is-today' : '');
+        row.setAttribute('style', '--cc:' + DAY_COLORS[i]);
+        row.innerHTML = '<span class="cweek-day">' + WEEK_NAMES[i] + '</span>'
+          + '<span class="cweek-date">' + d.getDate() + '日</span>'
+          + (dayAll.length ? '<span class="cweek-date">' + dayAll.length + ' 项</span>' : '');
+        var ul = document.createElement('ul');
+        ul.className = 'cweek-list';
+        dayAll.slice(0, 3).forEach(function (x) { ul.appendChild(buildItem(x)); });
+        row.appendChild(ul);
+        if (dayAll.length > 3) {
+          var more = document.createElement('button');
+          more.type = 'button'; more.className = 'cweek-add'; more.textContent = '›';
+          more.title = '还有 ' + (dayAll.length - 3) + ' 项';
+          more.setAttribute('data-cday', ds);
+          row.appendChild(more);
+        }
+        var add = document.createElement('button');
+        add.type = 'button'; add.className = 'cweek-add'; add.textContent = '+';
+        add.setAttribute('data-cadd', ds);
+        row.appendChild(add);
+        week.appendChild(row);
+      }
+      grid.appendChild(week);
+    } else if (cardPlan === 'month') {
+      var y = cardAnchor.getFullYear(), m = cardAnchor.getMonth();
+      var first = new Date(y, m, 1);
+      var leading = (first.getDay() + 6) % 7;
+      var days = new Date(y, m + 1, 0).getDate();
+      var total = Math.ceil((leading + days) / 7) * 7;
+      var byDate = {};
+      todos.forEach(function (x) { if (x.due) (byDate[x.due] = byDate[x.due] || []).push(x); });
+      var cal = document.createElement('div');
+      cal.className = 'cgroup cmonth-grid';
+      cal.style.gridColumn = '1 / -1';
+      WEEK_NAMES.forEach(function (w) {
+        var wd = document.createElement('div'); wd.className = 'cmonth-wd'; wd.textContent = w; cal.appendChild(wd);
+      });
+      for (var k = 0; k < total; k++) {
+        var dd = new Date(y, m, 1 - leading + k);
+        var dstr = dd.getFullYear() + '-' + pad(dd.getMonth() + 1) + '-' + pad(dd.getDate());
+        var cell = document.createElement('div');
+        cell.className = 'cmonth-cell' + (dd.getMonth() !== m ? ' is-out' : '')
+          + (dstr === cardSelDay ? ' is-sel' : '');
+        cell.setAttribute('data-cday', dstr);
+        var num = document.createElement('div');
+        num.className = 'cmonth-day'; num.textContent = dd.getDate();
+        cell.appendChild(num);
+        var list = byDate[dstr] || [];
+        if (list.length) {
+          var dots = document.createElement('div'); dots.className = 'cmonth-dots';
+          list.slice(0, 3).forEach(function (x) {
+            var dot = document.createElement('span'); dot.className = 'cmonth-dot';
+            dot.style.background = catColor(todoCat(x));
+            dots.appendChild(dot);
+          });
+          cell.appendChild(dots);
+        }
+        cal.appendChild(cell);
+      }
+      grid.appendChild(cal);
+      var ds2 = cardSelDay || t;
+      var dayList = byDate[ds2] || [];
+      var dayCard = cgroupNode(ds2.slice(5).replace('-', '月') + '日', '#2f6bff', dayList.length + ' 项',
+        dayList, ds2, '', '');
+      dayCard.style.gridColumn = '1 / -1';
+      grid.appendChild(dayCard);
+    } else if (cardPlan === 'year') {
+      var yy = cardAnchor.getFullYear();
+      var byMonth = {};
+      todos.forEach(function (x) {
+        if (x.due && x.due.slice(0, 4) === String(yy)) {
+          var mm = x.due.slice(5, 7);
+          (byMonth[mm] = byMonth[mm] || []).push(x);
+        }
+      });
+      for (var mo = 1; mo <= 12; mo++) {
+        var key = pad(mo);
+        var list2 = byMonth[key] || [];
+        var colWrap = grid.children[mo % 2 === 1 ? 0 : 1] || grid.appendChild(document.createElement('div'));
+        var card = cgroupNode(mo + '月', DAY_COLORS[(mo - 1) % 7], list2.length + ' 项',
+          list2.slice(0, 2), yy + '-' + key + '-01', '', '');
+        card.setAttribute('data-cmonth', mo);
+        colWrap.appendChild(card);
+      }
+      if (grid.children.length < 2) {
+        while (grid.children.length < 2) grid.appendChild(document.createElement('div'));
+      }
+    } else {
+      var undated = todos.filter(function (x) { return !x.due; });
+      var dated = todos.filter(function (x) { return !!x.due; });
+      var c1 = cgroupNode('未设日期', '#4B82DC', undated.length + ' 项', undated, '', '', '');
+      var c2 = cgroupNode('按日期', '#4C97A8', dated.length + ' 项', dated, '', '', '');
+      grid.appendChild(c1); grid.appendChild(c2);
+    }
+    frag.appendChild(grid);
+  }
+
+  function renderDoneCards(frag) {
+    var done = todos.filter(function (t) { return t.done; });
+    var grid = document.createElement('li');
+    grid.className = 'cgrid';
+    var c = cgroupNode('已完成', '#35c08a', done.length + ' 项', done, '', '', '');
+    c.style.gridColumn = '1 / -1';
+    grid.appendChild(c);
+    frag.appendChild(grid);
+    if (!done.length) {
+      frag.appendChild(cardBar('<div style="padding:14px 4px;color:var(--ink-3);font-size:12px">还没有已完成的事项</div>'));
+    }
+  }
+
+  function applyViewMode() {
+    var on = !!winState.card_view;
+    document.body.classList.toggle('card-view', on);
+    if (el.navCard) el.navCard.hidden = !on;
+    if (el.navNormal) el.navNormal.hidden = on;
+    if (el.categoryField) el.categoryField.hidden = !winState.category_on;
+    if (el.editCategoryField) el.editCategoryField.hidden = !winState.category_on;
+    if (el.chips) el.chips.hidden = on;
+    syncNavActive();
+    if (typeof render === 'function') render();
+  }
+
+  function renderCardView() {
+    var frag = document.createDocumentFragment();
+    var titles = { star: '星标', plan: '计划', done: '已完成' };
+    if (el.heroTitle) el.heroTitle.textContent = titles[cardTab] || '星标';
+    if (el.heroSub) el.heroSub.textContent = todos.filter(function (x) { return !x.done; }).length + ' 项未完成';
+    if (cardTab === 'plan') renderPlanCards(frag);
+    else if (cardTab === 'done') renderDoneCards(frag);
+    else renderStarCards(frag);
+    el.list.innerHTML = '';
+    el.list.appendChild(frag);
+    el.empty.hidden = true;
+    el.list.style.display = '';
+    updateStats(todos.slice());
+    syncNavActive();
+  }
+
+  /* 卡片视图事件委托 */
+  if (el.navCard) {
+    el.navCard.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-cardtab]');
+      if (!b) return;
+      var next = b.getAttribute('data-cardtab');
+      if (next === cardTab) return;
+      cardTab = next;
+      cardSelCat = '';
+      render();
+      scrollListTop();
+    });
+  }
+  if (el.list) {
+    el.list.addEventListener('click', function (e) {
+      var cat = e.target.closest('[data-cat]');
+      if (cat) {
+        var name = cat.getAttribute('data-cat');
+        cardSelCat = cardSelCat === name ? '' : name;
+        render(); scrollListTop(); return;
+      }
+      var plan = e.target.closest('[data-plan]');
+      if (plan) {
+        cardPlan = plan.getAttribute('data-plan');
+        if (cardPlan === 'month') {
+          cardSelDay = cardAnchor.getFullYear() + '-' + pad(cardAnchor.getMonth() + 1) + '-' + pad(cardAnchor.getDate());
+        }
+        render(); scrollListTop(); return;
+      }
+      var shift = e.target.closest('[data-shift]');
+      if (shift) {
+        var v = Number(shift.getAttribute('data-shift'));
+        if (v === 0) { cardAnchor = new Date(); cardSelDay = todayStr(); }
+        else if (cardPlan === 'week') cardAnchor.setDate(cardAnchor.getDate() + v * 7);
+        else if (cardPlan === 'month') {
+          cardAnchor.setMonth(cardAnchor.getMonth() + v);
+          cardSelDay = cardAnchor.getFullYear() + '-' + pad(cardAnchor.getMonth() + 1) + '-' + pad(Math.min(cardAnchor.getDate(), new Date(cardAnchor.getFullYear(), cardAnchor.getMonth() + 1, 0).getDate()));
+        } else if (cardPlan === 'year') cardAnchor.setFullYear(cardAnchor.getFullYear() + v);
+        render(); scrollListTop(); return;
+      }
+      var cadd = e.target.closest('[data-cadd]');
+      if (cadd) {
+        var val = cadd.getAttribute('data-cadd');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+          el.inputDate.value = val;
+          syncDateField();
+        } else if (el.inputCategory) {
+          el.inputCategory.value = val;
+        }
+        if (isMiniMode()) openComposer();
+        el.inputText.focus();
+        return;
+      }
+      var cday = e.target.closest('[data-cday]');
+      if (cday) {
+        cardSelDay = cday.getAttribute('data-cday');
+        var p = cardSelDay.split('-');
+        cardAnchor = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+        render(); return;
+      }
+      var cmonth = e.target.closest('[data-cmonth]');
+      if (cmonth) {
+        var mm = Number(cmonth.getAttribute('data-cmonth'));
+        cardPlan = 'month';
+        cardAnchor = new Date(cardAnchor.getFullYear(), mm - 1, 1);
+        cardSelDay = todayStr().slice(0, 7) === cardAnchor.getFullYear() + '-' + pad(mm) ? todayStr()
+          : cardAnchor.getFullYear() + '-' + pad(mm) + '-01';
+        render(); scrollListTop(); return;
+      }
+    });
+  }
+
   function render(opts) {
+    if (winState.card_view) { renderCardView(); return; }
     var list = visibleTodos();
     // 切筛选时列表整个换一批，没有「同一条从哪滑到哪」可言，
     // 省掉前后两轮 getBoundingClientRect（100 条就是 200 次读布局）
@@ -893,6 +1315,22 @@
   }
 
   /* ---------- 操作 ---------- */
+  function fillCategorySelects() {
+    [el.inputCategory, el.editCategory].forEach(function (sel) {
+      if (!sel) return;
+      var html = '';
+      CATEGORIES.forEach(function (c) {
+        html += '<option value="' + c.name + '">' + c.name + '</option>';
+      });
+      sel.innerHTML = html;
+    });
+  }
+
+  function currentCategory() {
+    if (!winState.category_on) return '';
+    return (el.inputCategory && el.inputCategory.value) || CATEGORIES[0].name;
+  }
+
   function addTodo() {
     var raw = el.inputText.value.trim();
     if (!raw) { el.inputText.focus(); return; }
@@ -908,6 +1346,7 @@
       time: q.time || '',
       repeat: q.repeat || composeRepeat || 'none',
       note: '',
+      category: currentCategory(),
       done: false,
       createdAt: Date.now()
     };
@@ -1055,6 +1494,10 @@
     el.editTime.value = t.time || '';
     el.editRepeat.value = t.repeat || 'none';
     el.editNote.value = t.note || '';
+    if (el.editCategory) {
+      var known = CATEGORIES.some(function (c) { return c.name === t.category; });
+      el.editCategory.value = known ? t.category : CATEGORIES[0].name;
+    }
     syncSeg(el.editPrioritySeg, editPriority);
     syncPlainEmpty();
 
@@ -1148,6 +1591,7 @@
       if (typeof raw.doneAt === 'number') item.doneAt = raw.doneAt;
       if (typeof raw.doneCount === 'number') item.doneCount = raw.doneCount;
       if (typeof raw.lastDoneAt === 'number') item.lastDoneAt = raw.lastDoneAt;
+      if (typeof raw.category === 'string' && raw.category.trim()) item.category = raw.category.trim().slice(0, 24);
       out.push(item);
     });
     return out;
@@ -1165,6 +1609,7 @@
     t.time = el.editTime.value || '';
     t.repeat = el.editRepeat.value || 'none';
     t.note = el.editNote.value.trim();
+    t.category = winState.category_on && el.editCategory ? el.editCategory.value : '';
 
     save();
     closeModal();
@@ -1474,6 +1919,13 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.8.0', d: '2026-12-25', items: [
+      '新增：设置「视图」分区新增「卡片视图」开关，开启后切换卡片式首页（星标 / 计划 / 已完成），侧栏导航同步换成三段菜单',
+      '新增：新增「分类功能」开关，待办可归入 8 类，添加与编辑弹窗支持分类选择，与手机端 WebDAV 双向同步不丢字段',
+      '新增：卡片视图支持分类胶囊筛选、两列卡片瀑布流、周/月/年/全部四种日历视图与已完成页',
+      '优化：卡片视图沿用原桌面玻璃材质、配色、圆角与字号，只换布局不换设计语言',
+      '修复：卡片视图与分类开关状态随窗口状态持久化，重启后保持'
+    ]},
     { v: 'v1.7.1', d: '2026-12-20', items: [
       '后台降频：收起成贴边小条时停止云同步轮询与状态检查的网络请求，展开后立刻补一次同步',
       '换电脑后重建打包环境，安装包重新编译'
@@ -2055,6 +2507,8 @@
       }
     }
     if (el.setAutoStart) el.setAutoStart.classList.toggle('is-on', winState.autostart);
+    if (el.setCardView) el.setCardView.classList.toggle('is-on', winState.card_view);
+    if (el.setCategoryOn) el.setCategoryOn.classList.toggle('is-on', winState.category_on);
     if (el.sizeSeg) {
       var btns = el.sizeSeg.querySelectorAll('button');
       for (var i = 0; i < btns.length; i++) {
@@ -2248,6 +2702,38 @@
         if (st) applyOnTop(st.on_top); else applyOnTop(next);
         renderSettings();
         toast(winState.on_top ? '已置顶' : '已取消置顶');
+      });
+    });
+  }
+
+  if (el.setCardView) {
+    el.setCardView.addEventListener('click', function () {
+      var next = !winState.card_view;
+      winState.card_view = next;
+      renderSettings();
+      applyViewMode();
+      callApi('set_card_view', next ? '1' : '').then(function (raw) {
+        var st = parseState(raw);
+        if (st && typeof st.card_view === 'boolean') winState.card_view = st.card_view;
+        renderSettings();
+        applyViewMode();
+        toast(next ? '已切换卡片视图' : '已恢复原界面');
+      });
+    });
+  }
+
+  if (el.setCategoryOn) {
+    el.setCategoryOn.addEventListener('click', function () {
+      var next = !winState.category_on;
+      winState.category_on = next;
+      renderSettings();
+      applyViewMode();
+      callApi('set_category_on', next ? '1' : '').then(function (raw) {
+        var st = parseState(raw);
+        if (st && typeof st.category_on === 'boolean') winState.category_on = st.category_on;
+        renderSettings();
+        applyViewMode();
+        toast(next ? '分类已开启' : '分类已关闭');
       });
     });
   }
@@ -2544,6 +3030,10 @@
     for (var i = 0; i < all.length; i++) {
       all[i].classList.toggle('is-active', all[i].getAttribute('data-filter') === filter);
     }
+    var ct = document.querySelectorAll('#navCard [data-cardtab]');
+    for (var j = 0; j < ct.length; j++) {
+      ct[j].classList.toggle('is-active', ct[j].getAttribute('data-cardtab') === cardTab);
+    }
   }
 
   // 列表滚回顶部：切到条目更少的筛选时，旧滚动位置会留着，
@@ -2570,7 +3060,8 @@
     app_name: 'xixiの待办', mini_preset: 1,
     collapsed: false, collapse_edge: '',
     collapse_min: true, auto_collapse: false,
-    close_action: 'quit', autostart: false
+    close_action: 'quit', autostart: false,
+    card_view: false, category_on: true
   };
 
   var SIZE_NAMES = ['紧凑', '标准', '宽大'];
@@ -2629,7 +3120,10 @@
     if (typeof st.close_action === 'string') winState.close_action = st.close_action;
     if (typeof st.autostart === 'boolean') winState.autostart = st.autostart;
     if (typeof st.hide_taskbar === 'boolean') winState.hide_taskbar = st.hide_taskbar;
+    if (typeof st.card_view === 'boolean') winState.card_view = st.card_view;
+    if (typeof st.category_on === 'boolean') winState.category_on = st.category_on;
 
+    applyViewMode();
     applyMode(st.mode === 'full' ? 'full' : 'mini');
     applyOnTop(st.on_top);
     applySnap(st.snap);
@@ -2842,6 +3336,8 @@
   }
 
   /* ---------- 启动 ---------- */
+  fillCategorySelects();
+  applyViewMode();
   var bootSeq = 0;
   var bootRetries = 0;
 

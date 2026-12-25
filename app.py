@@ -28,7 +28,7 @@ from tray import SW_HIDE, SW_SHOW, TrayIcon
 APP_NAME = "xixiの待办清单"
 APP_ID = "xixi-todo"
 OLD_APP_ID = "TodoGlass"          # 改名前的数据目录，用于自动迁移
-VERSION = "1.7.1"
+VERSION = "1.8.0"
 REPO = "NiUKinGDoM/xixi-todo-desktop"
 
 # 界面上显示的短名，用户可在菜单里改（小卡片标题 / 侧边栏 / 窗口标题共用）
@@ -229,6 +229,9 @@ DEFAULT_STATE = {
     "close_action": "quit",
     # ★2026-12-16 默认不在 Windows 任务栏显示窗口按钮，只在托盘
     "hide_taskbar": True,
+    # ★2026-12-25 卡片视图与分类功能（与手机端一致，默认关闭卡片视图、开启分类）
+    "card_view": False,
+    "category_on": True,
     "mini": {"x": None, "y": None, "w": MINI_W, "h": MINI_H},
     "full": {"x": None, "y": None, "w": FULL_W, "h": FULL_H},
 }
@@ -246,6 +249,8 @@ def load_state() -> dict:
         "collapse_min": DEFAULT_STATE["collapse_min"],
         "auto_collapse": DEFAULT_STATE["auto_collapse"],
         "close_action": "quit",
+        "card_view": DEFAULT_STATE["card_view"],
+        "category_on": DEFAULT_STATE["category_on"],
         "mini": dict(DEFAULT_STATE["mini"]),
         "full": dict(DEFAULT_STATE["full"]),
     }
@@ -272,6 +277,10 @@ def load_state() -> dict:
                     state["snap"] = raw["snap"]
                 if isinstance(raw.get("hide_taskbar"), bool):
                     state["hide_taskbar"] = raw["hide_taskbar"]
+                if isinstance(raw.get("card_view"), bool):
+                    state["card_view"] = raw["card_view"]
+                if isinstance(raw.get("category_on"), bool):
+                    state["category_on"] = raw["category_on"]
                 if isinstance(raw.get("app_name"), str) and raw["app_name"].strip():
                     state["app_name"] = raw["app_name"].strip()[:16]
                 try:
@@ -1443,6 +1452,8 @@ class Api:
                 "auto_collapse": bool(self.state.get("auto_collapse", False)),
                 "close_action": self.state.get("close_action", "quit"),
                 "hide_taskbar": bool(self.state.get("hide_taskbar", True)),
+                "card_view": bool(self.state.get("card_view", False)),
+                "category_on": bool(self.state.get("category_on", True)),
                 "autostart": is_autostart_enabled(),
             },
             ensure_ascii=False,
@@ -1493,6 +1504,18 @@ class Api:
         self.state["collapse_min"] = value
         if value:
             self.state["auto_collapse"] = False
+        save_state(self.state)
+        return self.get_window_state()
+
+    def set_card_view(self, enabled) -> str:
+        """开关：卡片视图（开启后主界面切为卡片式布局，导航同步换成星标/计划/已完成）。"""
+        self.state["card_view"] = bool(enabled)
+        save_state(self.state)
+        return self.get_window_state()
+
+    def set_category_on(self, enabled) -> str:
+        """开关：分类功能（与手机端共享 category 字段，WebDAV 互通）。"""
+        self.state["category_on"] = bool(enabled)
         save_state(self.state)
         return self.get_window_state()
 
