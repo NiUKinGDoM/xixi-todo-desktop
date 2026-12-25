@@ -27,7 +27,7 @@
   var cardAnchor = new Date();
   var cardSelDay = '';
   // ★分类定义：顺序与配色与手机端 CardView.kt / TodoDialogs.kt 完全一致
-  var CATEGORIES = [
+  var DEFAULT_CATEGORIES = [
     { name: '收集箱', color: '#4B82DC' },
     { name: '自媒体', color: '#F39942' },
     { name: '工作', color: '#D64BD6' },
@@ -37,6 +37,20 @@
     { name: '生活', color: '#6BA8E8' },
     { name: '学习', color: '#9B8CE8' }
   ];
+  var CATEGORY_SWATCHES = ['#4B82DC','#F39942','#D64BD6','#4C97A8','#4CCB78','#B98F6C','#6BA8E8','#9B8CE8','#E86FA0','#F0A44B'];
+  function loadCategories() {
+    try {
+      var raw = JSON.parse(localGet('categories_v1') || 'null');
+      if (Array.isArray(raw) && raw.length && raw.every(function (c) {
+        return c && typeof c.name === 'string' && c.name.trim() && /^#[0-9A-Fa-f]{6}$/.test(c.color || '');
+      })) return raw.map(function (c) { return { name: c.name.trim().slice(0, 12), color: c.color }; });
+    } catch (e) {}
+    return DEFAULT_CATEGORIES.map(function (c) { return { name: c.name, color: c.color }; });
+  }
+  function saveCategories(list) {
+    try { localStorage.setItem('categories_v1', JSON.stringify(list)); } catch (e) {}
+  }
+  var CATEGORIES = loadCategories();
   var DAY_COLORS = ['#9B8CE8', '#4C97A8', '#F39942', '#4C97A8', '#E86FA0', '#F39942', '#F0A44B'];
   var WEEK_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
@@ -148,7 +162,12 @@
     categoryField: $('categoryField'),
     editCategoryField: $('editCategoryField'),
     setCardView: $('setCardView'),
-    setCategoryOn: $('setCategoryOn')
+    setCategoryOn: $('setCategoryOn'),
+    menuCategories: $('menuCategories'),
+    catMask: $('catMask'), catClose: $('catClose'), catList: $('catList'),
+    catForm: $('catForm'), catFormTitle: $('catFormTitle'), catName: $('catName'),
+    catColors: $('catColors'), catCancel: $('catCancel'), catSave: $('catSave'),
+    catAdd: $('catAdd'), catDone: $('catDone')
   };
 
   /* ---------- 桌面桥接 ---------- */
@@ -579,17 +598,17 @@
     for (var i = 0; i < CATEGORIES.length; i++) {
       if (CATEGORIES[i].name === name) return CATEGORIES[i].color;
     }
-    return CATEGORIES[0].color;
+    return (CATEGORIES[0] || DEFAULT_CATEGORIES[0]).color;
   }
   function todoCat(t) {
-    return winState.category_on ? (t.category || CATEGORIES[0].name) : '';
+    return winState.category_on ? (t.category || (CATEGORIES[0] || DEFAULT_CATEGORIES[0]).name) : '';
   }
   function addDays(base, n) {
     var d = new Date(base.getTime());
     d.setDate(d.getDate() + n);
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
-  function cgroupNode(title, color, rightText, items, addAttr, moreAttr, moreText) {
+  function cgroupNode(title, color, rightText, items, addAttr, moreAttr, moreText, pillTitle) {
     var li = document.createElement('li');
     li.className = 'cgroup';
     li.setAttribute('style', '--cc:' + color);
@@ -601,6 +620,13 @@
     head.appendChild(dot);
     var t = document.createElement('span');
     t.textContent = title;
+    if (pillTitle) {
+      t.className = 'cat-pill-title';
+      t.style.setProperty('--cc', color);
+      head.removeChild(dot);
+    } else {
+      head.appendChild(dot);
+    }
     head.appendChild(t);
     if (rightText) {
       var n = document.createElement('span');
@@ -655,6 +681,8 @@
   }
 
   function renderStarCards(frag) {
+    // 分类被删除后清掉残留筛选态，避免停在空分类上
+    if (cardSelCat && !CATEGORIES.some(function (c) { return c.name === cardSelCat; })) cardSelCat = '';
     if (winState.category_on) frag.appendChild(catChipsNode());
     var grid = document.createElement('li');
     grid.className = 'cgrid';
@@ -829,18 +857,31 @@
           (byMonth[mm] = byMonth[mm] || []).push(x);
         }
       });
+      // ★按估算高度贪心分列，消除空月份卡下方的大片空白
+      var colHeights = [0, 0];
+      var colMonths = [[], []];
       for (var mo = 1; mo <= 12; mo++) {
         var key = pad(mo);
-        var list2 = byMonth[key] || [];
-        var colWrap = grid.children[mo % 2 === 1 ? 0 : 1] || grid.appendChild(document.createElement('div'));
-        var card = cgroupNode(mo + '月', DAY_COLORS[(mo - 1) % 7], list2.length + ' 项',
-          list2.slice(0, 2), yy + '-' + key + '-01', '', '');
-        card.setAttribute('data-cmonth', mo);
-        colWrap.appendChild(card);
+        var cnt = (byMonth[key] || []).length;
+        var est = cnt === 0 ? 44 : 44 + Math.min(cnt, 2) * 56 + (cnt > 2 ? 18 : 0);
+        var target = colHeights[0] <= colHeights[1] ? 0 : 1;
+        colMonths[target].push(mo);
+        colHeights[target] += est + 10;
       }
-      if (grid.children.length < 2) {
-        while (grid.children.length < 2) grid.appendChild(document.createElement('div'));
-      }
+      colMonths.forEach(function (months) {
+        var wrap = document.createElement('div');
+        months.forEach(function (mo) {
+          var key2 = pad(mo);
+          var list2 = byMonth[key2] || [];
+          var card = cgroupNode(mo + '月', DAY_COLORS[(mo - 1) % 7], list2.length + ' 项',
+            list2.slice(0, 2), yy + '-' + key2 + '-01', '', '', true);
+          // ★只给卡头挂下钻属性，避免点任务行时被 closest 误命中
+          var head = card.querySelector('.cgroup-head');
+          if (head) head.setAttribute('data-cmonth', mo);
+          wrap.appendChild(card);
+        });
+        grid.appendChild(wrap);
+      });
     } else {
       var undated = todos.filter(function (x) { return !x.due; });
       var dated = todos.filter(function (x) { return !!x.due; });
@@ -953,7 +994,7 @@
         render(); return;
       }
       var cmonth = e.target.closest('[data-cmonth]');
-      if (cmonth) {
+      if (cmonth && !e.target.closest('.todo-item')) {
         var mm = Number(cmonth.getAttribute('data-cmonth'));
         cardPlan = 'month';
         cardAnchor = new Date(cardAnchor.getFullYear(), mm - 1, 1);
@@ -1320,7 +1361,7 @@
       if (!sel) return;
       var html = '';
       CATEGORIES.forEach(function (c) {
-        html += '<option value="' + c.name + '">' + c.name + '</option>';
+        html += '<option value="' + c.name.replace(/"/g, '&quot;') + '">' + c.name.replace(/</g, '&lt;') + '</option>';
       });
       sel.innerHTML = html;
     });
@@ -1328,7 +1369,7 @@
 
   function currentCategory() {
     if (!winState.category_on) return '';
-    return (el.inputCategory && el.inputCategory.value) || CATEGORIES[0].name;
+    return (el.inputCategory && el.inputCategory.value) || (CATEGORIES[0] || DEFAULT_CATEGORIES[0]).name;
   }
 
   function addTodo() {
@@ -1919,6 +1960,11 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.8.1', d: '2026-12-25', items: [
+      '新增：设置「视图」分区新增「分类管理」，支持新增/重命名/改色/删除分类，删除后该分类下待办归入第一项',
+      '优化：年视图按高度贪心分列，消除空月份卡下方大片空白；月份胶囊头对齐手机端样式',
+      '修复：年视图点月份卡头下钻不再误触任务行；分类删除后清除残留筛选态'
+    ]},
     { v: 'v1.8.0', d: '2026-12-25', items: [
       '新增：设置「视图」分区新增「卡片视图」开关，开启后切换卡片式首页（星标 / 计划 / 已完成），侧栏导航同步换成三段菜单',
       '新增：新增「分类功能」开关，待办可归入 8 类，添加与编辑弹窗支持分类选择，与手机端 WebDAV 双向同步不丢字段',
@@ -2517,6 +2563,7 @@
       }
     }
     if (el.setCount) el.setCount.textContent = String(todos.length);
+    var cc = $('catCount'); if (cc) cc.textContent = String(CATEGORIES.length);
   }
 
   if (el.btnSettings) el.btnSettings.addEventListener('click', openSettings);
@@ -3334,6 +3381,123 @@
   if (el.btnClose) {
     el.btnClose.addEventListener('click', flushAndClose);
   }
+
+
+  /* ---------- 分类管理弹窗 ---------- */
+  var catEditIdx = -1;      // -1=关，>=0=编辑，999=新增
+  var catDraftColor = CATEGORY_SWATCHES[0];
+  var catPendingDel = -1;
+  function openCatManager() {
+    catEditIdx = -1; catPendingDel = -1;
+    el.catMask.hidden = false;
+    renderCatManager();
+  }
+  function closeCatManager() {
+    el.catMask.hidden = true;
+    catEditIdx = -1; catPendingDel = -1;
+  }
+  function renderCatManager() {
+    if (!el.catList) return;
+    el.catList.innerHTML = '';
+    CATEGORIES.forEach(function (c, i) {
+      var row = document.createElement('div');
+      row.className = 'cat-manage-row';
+      row.innerHTML = '<span class="cat-dot" style="background:' + c.color + '"></span>'
+        + '<span class="cm-name"></span>';
+      row.querySelector('.cm-name').textContent = c.name;
+      var edit = document.createElement('button');
+      edit.className = 'cm-edit'; edit.type = 'button'; edit.textContent = '编辑';
+      edit.addEventListener('click', function () {
+        catEditIdx = i; catPendingDel = -1;
+        catDraftColor = c.color;
+        el.catName.value = c.name;
+        el.catFormTitle.textContent = '编辑分类';
+        el.catForm.hidden = false;
+        renderCatSwatches();
+      });
+      var del = document.createElement('button');
+      del.className = 'cm-del'; del.type = 'button';
+      del.textContent = catPendingDel === i ? '确认删除？' : '删除';
+      del.addEventListener('click', function () {
+        if (CATEGORIES.length <= 1) { toast('至少保留一个分类'); return; }
+        if (catPendingDel !== i) { catPendingDel = i; renderCatManager(); return; }
+        var removed = CATEGORIES.splice(i, 1)[0];
+        var fallback = (CATEGORIES[0] || DEFAULT_CATEGORIES[0]).name;
+        var n = 0;
+        todos.forEach(function (t) {
+          if (t.category === removed.name) { t.category = ''; n++; }
+        });
+        saveCategories(CATEGORIES);
+        save(); render(); renderSettings();
+        catPendingDel = -1; catEditIdx = -1;
+        el.catForm.hidden = true;
+        renderCatManager();
+        toast('已删除「' + removed.name + '」' + (n ? '，' + n + ' 条待办归入「' + fallback + '」' : ''));
+      });
+      row.appendChild(edit); row.appendChild(del);
+      el.catList.appendChild(row);
+    });
+    var cc = $('catCount'); if (cc) cc.textContent = String(CATEGORIES.length);
+    renderCatSwatches();
+  }
+  function renderCatSwatches() {
+    if (!el.catColors) return;
+    el.catColors.innerHTML = '';
+    CATEGORY_SWATCHES.forEach(function (hex) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cat-swatch' + (catDraftColor.toLowerCase() === hex.toLowerCase() ? ' is-active' : '');
+      b.style.background = hex;
+      b.addEventListener('click', function () { catDraftColor = hex; renderCatSwatches(); });
+      el.catColors.appendChild(b);
+    });
+  }
+  function commitCatDraft() {
+    var name = (el.catName.value || '').trim().slice(0, 12);
+    if (!name) { toast('分类名不能为空'); return; }
+    if (CATEGORIES.some(function (c, i) { return c.name === name && i !== catEditIdx; })) {
+      toast('已有同名分类'); return;
+    }
+    if (catEditIdx === 999) CATEGORIES.push({ name: name, color: catDraftColor });
+    else if (catEditIdx >= 0) {
+      var oldName = CATEGORIES[catEditIdx].name;
+      CATEGORIES[catEditIdx] = { name: name, color: catDraftColor };
+      if (oldName !== name) {
+        todos.forEach(function (t) { if (t.category === oldName) t.category = name; });
+        save(); render();
+      }
+    }
+    saveCategories(CATEGORIES);
+    catEditIdx = -1; catPendingDel = -1;
+    el.catForm.hidden = true;
+    renderCatManager();
+    toast('分类已保存');
+  }
+
+  if (el.menuCategories) el.menuCategories.addEventListener('click', openCatManager);
+  if (el.catClose) el.catClose.addEventListener('click', closeCatManager);
+  if (el.catDone) el.catDone.addEventListener('click', function () {
+    closeCatManager(); renderSettings();
+  });
+  if (el.catAdd) el.catAdd.addEventListener('click', function () {
+    catEditIdx = 999; catPendingDel = -1;
+    catDraftColor = CATEGORY_SWATCHES[CATEGORIES.length % CATEGORY_SWATCHES.length];
+    el.catName.value = '';
+    el.catFormTitle.textContent = '新增分类';
+    el.catForm.hidden = false;
+    renderCatSwatches();
+    el.catName.focus();
+  });
+  if (el.catCancel) el.catCancel.addEventListener('click', function () {
+    catEditIdx = -1; el.catForm.hidden = true;
+  });
+  if (el.catSave) el.catSave.addEventListener('click', commitCatDraft);
+  if (el.catName) el.catName.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); commitCatDraft(); }
+  });
+  if (el.catMask) el.catMask.addEventListener('click', function (e) {
+    if (e.target === el.catMask) closeCatManager();
+  });
 
   /* ---------- 启动 ---------- */
   fillCategorySelects();

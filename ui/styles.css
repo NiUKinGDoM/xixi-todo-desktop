@@ -3045,3 +3045,41 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
 .cmonth-dots { display: flex; gap: 3px; padding: 3px 2px 0; }
 .cmonth-dot { width: 6px; height: 6px; border-radius: 50%; }
 .cbar { list-style: none; }
+
+/* 分类管理弹窗 */
+.cat-manage-list { display: flex; flex-direction: column; gap: 6px; }
+.cat-manage-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 11px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+}
+.cat-manage-row .cat-dot { width: 10px; height: 10px; }
+.cat-manage-row .cm-name { flex: 1; font-size: 13px; font-weight: 600; color: var(--ink); }
+.cat-manage-row button {
+  border: 0; background: transparent; font: 500 12px/1 var(--font);
+  cursor: pointer; padding: 4px 6px; border-radius: 7px;
+}
+.cat-manage-row .cm-edit { color: var(--accent); }
+.cat-manage-row .cm-del { color: var(--danger); }
+.cat-manage-row button:hover { background: rgba(23, 27, 46, 0.06); }
+.cat-manage-form {
+  margin-top: 10px; padding: 10px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+.cat-swatches { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.cat-swatch {
+  width: 24px; height: 24px; border-radius: 50%; border: 0; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(23, 27, 46, 0.12);
+}
+.cat-swatch.is-active { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cat-form-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.cat-pill-title {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cc) 22%, transparent);
+  color: var(--cc);
+  font-weight: 700;
+  font-size: 11.5px;
+}

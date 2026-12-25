@@ -8,7 +8,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 
 | 平台 | 当前版本 | 下载资产 | 说明 |
 |---|---|---|---|
-| **电脑版（Windows）** | **v1.8.0** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
+| **电脑版（Windows）** | **v1.8.1** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
 
 > 版本清单见 [`version.json`](version.json)。详细更新说明见
 > [GitHub Releases](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases)。
@@ -203,6 +203,11 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 ---
 
 ## 更新日志
+
+### v1.8.1
+- **新增**：设置「视图」分区新增「分类管理」，支持新增/重命名/改色/删除分类，删除后该分类下待办归入第一项
+- **优化**：年视图按高度贪心分列消除大片空白；月份胶囊头对齐手机端样式
+- **修复**：年视图点月份卡头下钻不再误触任务行；分类删除后清除残留筛选态
 
 ### v1.8.0
 - **新增**：设置「视图」分区新增「卡片视图」开关，开启后切换卡片式首页（星标 / 计划 / 已完成），侧栏导航同步换成三段菜单；关闭时完整保留原界面

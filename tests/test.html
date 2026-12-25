@@ -142,6 +142,10 @@
           <span class="set-text"><b>分类功能</b><small>待办可归入分类，双端同步不丢字段</small></span>
           <button class="switch" id="setCategoryOn" role="switch" aria-checked="true"><i></i></button>
         </div>
+        <button class="set-row as-btn" id="menuCategories">
+          <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="18" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg></span>
+          <span class="set-text"><b>分类管理</b><small>添加、编辑或删除分类，共 <span id="catCount">8</span> 类</small></span>
+        </button>
       </div>
     </section>
 
@@ -457,6 +461,35 @@
 
 
 <!-- ===== 编辑弹窗 ===== -->
+<div class="modal-mask" id="catMask" hidden>
+  <div class="modal glass-panel" role="dialog" aria-modal="true" aria-label="分类管理">
+    <div class="modal-head">
+      <h3>分类管理</h3>
+      <button class="icon-btn" id="catClose" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="set-hint" style="margin:0 0 10px">自定义分类名称与颜色；删除后该分类下待办归入第一项。</p>
+      <div id="catList" class="cat-manage-list"></div>
+      <div id="catForm" class="cat-manage-form" hidden>
+        <label class="field"><span class="field-label" id="catFormTitle">新增分类</span>
+          <input id="catName" type="text" class="plain-input" maxlength="12" placeholder="分类名称（最多 12 字）">
+        </label>
+        <div class="field"><span class="field-label">颜色</span><div id="catColors" class="cat-swatches"></div></div>
+        <div class="cat-form-btns">
+          <button class="ghost-btn" id="catCancel">取消</button>
+          <button class="primary-btn" id="catSave">保存</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="ghost-btn" id="catAdd">＋ 新增分类</button>
+      <button class="primary-btn" id="catDone">完成</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-mask" id="modalMask" hidden>
   <div class="modal glass-panel" role="dialog" aria-modal="true" aria-label="编辑待办">
     <div class="modal-head">

@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.5.1",
-  "version": "1.0.5.1",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.1/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.1/xixi-todo-android.apk",
-  "notes": "【优化】\n- 卡片日期胶囊补「明天」显示，与原列表口径一致\n【修复】\n- 月视图翻月时选中日按「日」clamp 到目标月，修复从 31 日翻到短月时日历与下方列表错位\n- 卡片视图多选「全选」按当前页可见范围（星标/计划=未完成，已完成=已完成），不再选入看不见的条目\n- 周视图与月视图「今天」高亮统一用当天日期字符串基准，跨零点不再错位",
-  "published": "2026-12-25T22:55:00",
-  "versionCode": 56,
+  "tag": "v1.0.5.2",
+  "version": "1.0.5.2",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.2/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.2/xixi-todo-android.apk",
+  "notes": "【新增】\n- 分类改为可编辑：设置 → 视图 → 分类管理，支持新增、重命名、改色、删除分类；删除后该分类下待办归入第一项，不丢数据\n【优化】\n- 年视图改为按估算高度贪心分列，消除空月份卡下方的大片空白；月份胶囊头改淡色通栏 + 彩色胶囊文字，对齐真机截图\n【修复】\n- 分类删除后清除残留的筛选状态，避免停在空分类",
+  "published": "2026-12-25T23:15:00",
+  "versionCode": 57,
   "date": "2026-12-25"
 }
