@@ -38,17 +38,58 @@
     { name: '学习', color: '#9B8CE8' }
   ];
   var CATEGORY_SWATCHES = ['#4B82DC','#F39942','#D64BD6','#4C97A8','#4CCB78','#B98F6C','#6BA8E8','#9B8CE8','#E86FA0','#F0A44B'];
+  function normalizeCategories(raw) {
+    if (!Array.isArray(raw)) return null;
+    var out = [];
+    for (var i = 0; i < raw.length; i++) {
+      var c = raw[i];
+      if (!c || typeof c.name !== 'string' || !c.name.trim()) continue;
+      var name = c.name.trim().slice(0, 12);
+      var color = typeof c.color === 'string' ? c.color.trim() : '';
+      if (!/^#[0-9A-Fa-f]{6}$/.test(color)) continue;
+      if (out.some(function (x) { return x.name === name; })) continue;
+      out.push({ name: name, color: color });
+    }
+    return out.length ? out : null;
+  }
   function loadCategories() {
     try {
-      var raw = JSON.parse(localGet('categories_v1') || 'null');
-      if (Array.isArray(raw) && raw.length && raw.every(function (c) {
-        return c && typeof c.name === 'string' && c.name.trim() && /^#[0-9A-Fa-f]{6}$/.test(c.color || '');
-      })) return raw.map(function (c) { return { name: c.name.trim().slice(0, 12), color: c.color }; });
+      var norm = normalizeCategories(JSON.parse(localGet('categories_v1') || 'null'));
+      if (norm) return norm;
     } catch (e) {}
     return DEFAULT_CATEGORIES.map(function (c) { return { name: c.name, color: c.color }; });
   }
+  /** 分类定义以 Python 侧 categories.json 为真源；localStorage 仅作浏览器调试缓存。 */
   function saveCategories(list) {
-    try { localStorage.setItem('categories_v1', JSON.stringify(list)); } catch (e) {}
+    var norm = normalizeCategories(list) || DEFAULT_CATEGORIES.map(function (c) {
+      return { name: c.name, color: c.color };
+    });
+    try { localStorage.setItem('categories_v1', JSON.stringify(norm)); } catch (e) {}
+    callApi('save_categories', JSON.stringify(norm)).then(function (ok) {
+      if (ok === false) toast('分类保存失败');
+    }).catch(function () { toast('分类保存失败'); });
+  }
+  /** 云端/后端分类变更后刷新界面（下拉框、卡片胶囊、分类管理、设置计数）。 */
+  function applyCategories(list) {
+    var norm = normalizeCategories(list);
+    if (!norm) return;
+    var same = norm.length === CATEGORIES.length && norm.every(function (c, i) {
+      return CATEGORIES[i] && CATEGORIES[i].name === c.name && CATEGORIES[i].color === c.color;
+    });
+    CATEGORIES = norm;
+    if (cardSelCat && !CATEGORIES.some(function (c) { return c.name === cardSelCat; })) cardSelCat = '';
+    try { localStorage.setItem('categories_v1', JSON.stringify(norm)); } catch (e) {}
+    if (same) return;
+    fillCategorySelects();
+    render();
+    renderSettings();
+    if (el.catMask && !el.catMask.hidden) renderCatManager();
+  }
+  function loadCategoriesFromApi() {
+    return callApi('load_categories').then(function (raw) {
+      if (!raw) return;
+      try { applyCategories(JSON.parse(raw)); } catch (e) {}
+    }).catch(function () {});
   }
   var CATEGORIES = loadCategories();
   var DAY_COLORS = ['#9B8CE8', '#4C97A8', '#F39942', '#4C97A8', '#E86FA0', '#F39942', '#F0A44B'];
@@ -668,13 +709,19 @@
     return li;
   }
 
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
   function catChipsNode() {
     var h = '<div class="cat-chips">';
     CATEGORIES.forEach(function (c) {
       var on = cardSelCat === c.name;
+      // 分类名由用户自定义（且可云端同步）：必须转义，含引号/尖括号时不能破坏 DOM
+      var safe = escHtml(c.name);
       h += '<button type="button" class="cat-chip' + (on ? ' is-active' : '')
-        + '" style="--cc:' + c.color + '" data-cat="' + c.name + '">'
-        + '<span class="cat-dot"></span>' + c.name + '</button>';
+        + '" style="--cc:' + c.color + '" data-cat="' + safe + '">'
+        + '<span class="cat-dot"></span>' + safe + '</button>';
     });
     h += '</div>';
     return cardBar(h);
@@ -690,7 +737,8 @@
     var active = todos.filter(function (t) { return !t.done; });
     var cats = CATEGORIES;
 
-    if (winState.category_on && cardSelCat && catColor(cardSelCat)) {
+    if (winState.category_on && cardSelCat
+        && CATEGORIES.some(function (c) { return c.name === cardSelCat; })) {
       // 筛选态：单卡铺满宽度，逐条显示
       var list = active.filter(function (t) { return todoCat(t) === cardSelCat; });
       var doneCnt = todos.filter(function (t) { return todoCat(t) === cardSelCat && t.done; }).length;
@@ -1632,7 +1680,7 @@
       if (typeof raw.doneAt === 'number') item.doneAt = raw.doneAt;
       if (typeof raw.doneCount === 'number') item.doneCount = raw.doneCount;
       if (typeof raw.lastDoneAt === 'number') item.lastDoneAt = raw.lastDoneAt;
-      if (typeof raw.category === 'string' && raw.category.trim()) item.category = raw.category.trim().slice(0, 24);
+      if (typeof raw.category === 'string' && raw.category.trim()) item.category = raw.category.trim().slice(0, 12);
       out.push(item);
     });
     return out;
@@ -1960,6 +2008,11 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.8.2', d: '2026-12-25', items: [
+      '新增：分类定义纳入 WebDAV 云端同步（categories.json + categories.meta.json），与待办各自独立时间戳判新旧，双端分类增删改自动互通',
+      '优化：分类改动 2 秒防抖同步、关窗前补推；手动上传/下载一键同步待办与分类；云端分类格式统一去重与非法色过滤',
+      '修复：分类胶囊转义用户自定义名称；强制下载取消防抖定时器避免旧快照反推；云端分类更新后即时刷新筛选与下拉框；待办分类名长度统一为 12 字'
+    ]},
     { v: 'v1.8.1', d: '2026-12-25', items: [
       '新增：设置「视图」分区新增「分类管理」，支持新增/重命名/改色/删除分类，删除后该分类下待办归入第一项',
       '优化：年视图按高度贪心分列，消除空月份卡下方大片空白；月份胶囊头对齐手机端样式',
@@ -2835,6 +2888,20 @@
     }).catch(function () {});
   }
 
+  /** 同步结果落地：待办有变化重读待办，分类有变化重读分类定义。 */
+  function applySyncResult(r) {
+    var tasks = [];
+    if (r && r.changed) {
+      tasks.push(load().then(function (data) {
+        if (!data.todos) return;  // 读失败别把界面刷空
+        todos = normalizeTodos(data.todos);
+        render();
+      }));
+    }
+    if (r && r.catChanged) tasks.push(loadCategoriesFromApi());
+    return Promise.all(tasks);
+  }
+
   /** 启动 / 保存配置后自动拉一次。force=0 走「谁新用谁」，不会用云端旧数据盖掉本地新数据。 */
   function autoSyncPull() {
     return callApi('get_sync_state').then(function (raw) {
@@ -2844,13 +2911,7 @@
       return callApi('sync_pull', '0').then(function (raw2) {
         var r = {};
         try { r = JSON.parse(raw2 || '{}'); } catch (e) { r = {}; }
-        if (r.changed) {
-          return load().then(function (data) {
-            if (!data.todos) return;  // 读失败别把界面刷空
-            todos = normalizeTodos(data.todos);
-            render();
-          });
-        }
+        return applySyncResult(r);
       }).catch(function () {});
     }).catch(function () {}).then(function () { refreshSyncState(); });
   }
@@ -2884,12 +2945,7 @@
       return callApi('sync_pull', '0').then(function (raw2) {
         var r = {};
         try { r = JSON.parse(raw2 || '{}'); } catch (e) { return; }
-        if (!r.changed) return;
-        return load().then(function (data) {
-          if (!data || !data.todos) return;    // 读失败别把界面刷空
-          todos = normalizeTodos(data.todos);
-          render();
-        });
+        return applySyncResult(r);
       });
     }).catch(function () {});
   }
@@ -2955,15 +3011,8 @@
       syncBusy = false;
       toast(r.msg || '拉取完成');
       // ★关键：以前只调 load() 不接结果，界面还是旧数据，看着像没同步。
-      if (r.changed) {
-        load().then(function (data) {
-          if (!data.todos) return;  // 读取失败就别把界面刷空
-          todos = normalizeTodos(data.todos);
-          render();
-        });
-      } else {
-        refreshSyncState();
-      }
+      if (r.changed || r.catChanged) applySyncResult(r).then(refreshSyncState);
+      else refreshSyncState();
     }).catch(function () { syncBusy = false; el.syncStatus.textContent = '拉取失败'; });
   });
 
@@ -2976,7 +3025,8 @@
       try { r = JSON.parse(raw || '{}'); } catch (e) { r = {}; }
       syncBusy = false;
       toast(r.msg || '上传完成');
-      refreshSyncState();
+      if (r.catChanged) applySyncResult(r).then(refreshSyncState);
+      else refreshSyncState();
     }).catch(function () { syncBusy = false; el.syncStatus.textContent = '上传失败'; });
   });
 
@@ -3564,6 +3614,7 @@
     boot();
 
     window.addEventListener('pywebviewready', function () {
+      loadCategoriesFromApi();
       boot();
       syncWindowState();
       autoSyncPullOnce();
@@ -3577,6 +3628,7 @@
       var a = bridge();
       if (a && typeof a.load_todos === 'function') {
         clearInterval(timer);
+        loadCategoriesFromApi();
         boot();
         autoSyncPullOnce();
         autoCheckUpdateOnce();

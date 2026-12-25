@@ -208,6 +208,12 @@ def audit_webdav() -> None:
              "todos.json" in py, "todos.json" in kt)
     evidence("WebDAV", "meta 文件 todos.meta.json",
              "todos.meta.json" in py, "todos.meta.json" in kt)
+    evidence("WebDAV", "分类定义文件 categories.json",
+             "categories.json" in py, "categories.json" in kt)
+    evidence("WebDAV", "分类 meta categories.meta.json",
+             "categories.meta.json" in py, "categories.meta.json" in kt)
+    evidence("WebDAV", "分类独立同步入口",
+             "_sync_categories_once" in app, "syncCategoriesOnce" in kt)
     evidence("WebDAV", "时间戳字段 updatedAt",
              "updatedAt" in py or "updatedAt" in app, "updatedAt" in kt)
     evidence("WebDAV", "Basic 认证",
@@ -325,6 +331,7 @@ def run_suites() -> list[dict]:
         ("version compare", "tests/test_version_compare_android.py"),
         ("webdav sync", "tests/test_webdav_sync.py"),
         ("sync api", "tests/test_sync_api.py"),
+        ("category sync", "tests/test_category_sync.py"),
         ("liquid check", "../todo-android/tools/check_liquid.py"),
     ]
     py = ROOT / "venv/Scripts/python.exe"

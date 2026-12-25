@@ -10,6 +10,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import re
 import ssl
 import subprocess
 import sys
@@ -19,6 +20,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 import webview
 
@@ -28,7 +30,7 @@ from tray import SW_HIDE, SW_SHOW, TrayIcon
 APP_NAME = "xixiの待办清单"
 APP_ID = "xixi-todo"
 OLD_APP_ID = "TodoGlass"          # 改名前的数据目录，用于自动迁移
-VERSION = "1.8.1"
+VERSION = "1.8.2"
 REPO = "NiUKinGDoM/xixi-todo-desktop"
 
 # 界面上显示的短名，用户可在菜单里改（小卡片标题 / 侧边栏 / 窗口标题共用）
@@ -81,7 +83,8 @@ def _migrate_old_data(old: Path, new: Path) -> None:
         #   只搬待办不搬同步配置，从旧名升级上来的人会莫名其妙丢掉 WebDAV 设置；
         #   meta 不搬则本地时间戳归零，首次同步容易误判谁新、用云端覆盖本地。
         for name in ("todos.json", "groups.json", "window.json",
-                     "sync.json", "todos.meta.json"):
+                     "sync.json", "todos.meta.json",
+                     "categories.json", "categories.meta.json"):
             src = old / name
             dst = new / name
             if src.exists() and not dst.exists():
@@ -96,9 +99,38 @@ def _migrate_old_data(old: Path, new: Path) -> None:
 
 
 DATA_FILE = _data_dir() / "todos.json"
+CATEGORIES_FILE = _data_dir() / "categories.json"
 NOTIFIED_FILE = _data_dir() / "notified.json"
 STATE_FILE = _data_dir() / "window.json"
 LOG_FILE = _data_dir() / "app.log"
+
+# 默认分类定义（与手机端 Categories.DEFAULT 及 ui/app.js 完全一致）
+DEFAULT_CATEGORIES = [
+    {"name": "收集箱", "color": "#4B82DC"},
+    {"name": "自媒体", "color": "#F39942"},
+    {"name": "工作", "color": "#D64BD6"},
+    {"name": "看书", "color": "#4C97A8"},
+    {"name": "电影", "color": "#4CCB78"},
+    {"name": "购物", "color": "#B98F6C"},
+    {"name": "生活", "color": "#6BA8E8"},
+    {"name": "学习", "color": "#9B8CE8"},
+]
+
+
+def normalize_categories(raw: Any) -> list[dict[str, str]]:
+    """校验云端/本地分类定义：同名去重、颜色格式、名称长度与手机端一致。"""
+    out: list[dict[str, str]] = []
+    if isinstance(raw, list):
+        for c in raw:
+            if not isinstance(c, dict):
+                continue
+            name = str(c.get("name", "")).strip()[:12]
+            color = str(c.get("color", "")).strip()
+            if name and re.fullmatch(r"#[0-9A-Fa-f]{6}", color) and all(
+                x["name"] != name for x in out
+            ):
+                out.append({"name": name, "color": color})
+    return out or [dict(c) for c in DEFAULT_CATEGORIES]
 
 # 窗口尺寸（迷你桌面卡片 / 完整视图）
 MINI_W, MINI_H = 380, 560
@@ -864,6 +896,7 @@ class Api:
         # WebDAV 同步：改数据后防抖推云端；启动时拉一次
         self._sync_cfg = webdav_sync.load_config(self.store.path.parent)
         self._push_timer: threading.Timer | None = None
+        self._cat_push_timer: threading.Timer | None = None
         self._sync_lock = threading.Lock()
         # 同一时刻只允许一个网络操作：连点「拉取/上传」时后来的直接排队等，
         # 否则两个请求各写各的，旧数据会把新数据覆盖掉。
@@ -899,6 +932,42 @@ class Api:
             self._schedule_push()
         return ok
 
+    # ---------- 分类定义（本地持久化，随 WebDAV 同步） ----------
+
+    def _categories_path(self) -> Path:
+        return self.store.path.parent / "categories.json"
+
+    def _load_categories(self) -> list[dict[str, str]]:
+        p = self._categories_path()
+        if not p.exists():
+            return [dict(c) for c in DEFAULT_CATEGORIES]
+        try:
+            return normalize_categories(json.loads(p.read_text(encoding="utf-8")))
+        except Exception:
+            return [dict(c) for c in DEFAULT_CATEGORIES]
+
+    def load_categories(self) -> str:
+        """返回分类定义 JSON 数组，与手机端 Categories.DEFAULT 同构。"""
+        return json.dumps(self._load_categories(), ensure_ascii=False)
+
+    def save_categories(self, payload: str) -> bool:
+        """保存分类定义并记本地时间戳，防抖同步到云端。"""
+        try:
+            raw = json.loads(payload)
+        except Exception as exc:
+            _log(f"save_categories parse failed: {exc}")
+            return False
+        if not isinstance(raw, list):
+            return False
+        cats = normalize_categories(raw)
+        p = self._categories_path()
+        tmp = p.with_name(f"categories.json.{time.time_ns()}.tmp")
+        tmp.write_text(json.dumps(cats, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(p)
+        webdav_sync.write_cat_meta(self.store.path.parent, int(time.time() * 1000))
+        self._schedule_cat_push()
+        return True
+
     # ---------- WebDAV 同步（与手机端 todo-android 互通） ----------
 
     def _set_sync_state(self, state: str, msg: str = "", count: int | None = None) -> None:
@@ -915,6 +984,16 @@ class Api:
         st["localAt"] = webdav_sync.read_meta(self.store.path.parent)
         return json.dumps(st, ensure_ascii=False)
 
+    def _cancel_timer(self, attr: str) -> None:
+        with self._sync_lock:
+            timer = getattr(self, attr)
+            setattr(self, attr, None)
+        if timer is not None:
+            try:
+                timer.cancel()
+            except Exception:
+                pass
+
     def _schedule_push(self) -> None:
         """数据变了就防抖 2 秒推一次，连续操作只推最后一次。"""
         if not self._sync_cfg.ready:
@@ -926,34 +1005,106 @@ class Api:
             self._push_timer.daemon = True
             self._push_timer.start()
 
+    def _schedule_cat_push(self) -> None:
+        """分类定义单独防抖（与 todos.json 各自时间戳、互不覆盖）。"""
+        if not self._sync_cfg.ready:
+            return
+        with self._sync_lock:
+            if self._cat_push_timer is not None:
+                self._cat_push_timer.cancel()
+            self._cat_push_timer = threading.Timer(2.0, self._do_cat_push)
+            self._cat_push_timer.daemon = True
+            self._cat_push_timer.start()
+
     def flush_sync(self, wait: float = 2.0) -> None:
         """关窗前把防抖中的推送立刻做完，否则最后 2 秒的改动永远上不了云。
 
         在独立线程里做：网络不通时不能把关闭按钮卡死。最多等 wait 秒，
         没推完也放行（定时器已取消，不会有半途的重复推送）。
         """
-        with self._sync_lock:
-            timer = self._push_timer
-            self._push_timer = None
-        if timer is not None:
-            try:
-                timer.cancel()
-            except Exception:
-                pass
+        self._cancel_timer("_push_timer")
+        self._cancel_timer("_cat_push_timer")
         if not self._sync_cfg.ready:
             return
-        t = threading.Thread(target=self._do_push, daemon=True)
+        t = threading.Thread(target=self._flush_push_both, daemon=True)
         t.start()
         t.join(timeout=wait)
 
+    def _flush_push_both(self) -> None:
+        # _do_push 已包含分类定义同步，不再重复一次网络往返
+        self._do_push()
+
+    def _apply_cloud_cats(self, cats: list[dict[str, str]], ts: int) -> tuple[bool, str, bool]:
+        """把云端分类落到本地；相同内容且时间戳相同则跳过。"""
+        data_dir = self.store.path.parent
+        if self._load_categories() == cats and webdav_sync.read_cat_meta(data_dir) == ts:
+            return True, "分类已是最新", False
+        p = self._categories_path()
+        tmp = p.with_name(f"categories.json.{time.time_ns()}.tmp")
+        tmp.write_text(json.dumps(cats, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(p)
+        webdav_sync.write_cat_meta(data_dir, ts)
+        return True, "分类已同步", True
+
+    def _sync_categories_once(self, cfg: Any, force: bool = False) -> tuple[bool, str, bool]:
+        """分类定义按「谁新用谁」同步。返回 (ok, msg, 本地分类是否变化)。须在 _net_lock 内调用。
+
+        force=True 仅用于用户手动「从云端下载」：用云端覆盖本地；
+        云端没有分类文件时退化为把本地推上云（绝不清空本地分类）。
+        """
+        data_dir = self.store.path.parent
+        local_ts = webdav_sync.read_cat_meta(data_dir)
+        local_cats = self._load_categories()
+        cloud, remote_ts, msg = webdav_sync.pull_categories(cfg)
+
+        def push_local(ts: int) -> tuple[bool, str, bool]:
+            if webdav_sync.read_cat_meta(data_dir) > ts:
+                return True, "分类已是最新", False
+            content = json.dumps(local_cats, ensure_ascii=False, indent=2)
+            ok, m = webdav_sync.push_categories(cfg, content, ts)
+            if ok and webdav_sync.read_cat_meta(data_dir) <= ts:
+                webdav_sync.write_cat_meta(data_dir, ts)
+            return ok, m, False
+
+        if cloud is None:
+            if "配置不完整" in msg:
+                return False, msg, False
+            # 云端还没有分类文件：把本地（默认或已改过的）推上去
+            return push_local(local_ts or int(time.time() * 1000))
+        try:
+            remote_cats = normalize_categories(json.loads(cloud))
+        except Exception as exc:
+            return False, f"云端分类格式错误: {exc}", False
+
+        if force:
+            return self._apply_cloud_cats(remote_cats, remote_ts or int(time.time() * 1000))
+        if remote_ts <= 0:
+            # 云端分类没有 meta：本地改过就本地新，否则用云端
+            return push_local(local_ts) if local_ts > 0 else self._apply_cloud_cats(
+                remote_cats, int(time.time() * 1000))
+        if remote_ts <= local_ts:
+            return push_local(local_ts) if local_ts > remote_ts else (True, "分类已是最新", False)
+        return self._apply_cloud_cats(remote_cats, remote_ts)
+
+    def _do_cat_push(self) -> tuple[bool, str]:
+        cfg = self._sync_cfg
+        if not cfg.ready:
+            return False, "同步配置不完整"
+        with self._net_lock:
+            ok, msg, changed = self._sync_categories_once(cfg)
+            if changed:
+                self._sync_state["catChanged"] = True
+            return ok, msg
+
     def _do_push(self) -> tuple[bool, str]:
-        """真的推一次。成功失败都记状态，不再只写日志。"""
+        """真的推一次。成功失败都记状态，不再只写日志；同时按需同步分类定义。"""
         cfg = self._sync_cfg
         if not cfg.ready:
             return False, "同步配置不完整"
         # net_lock 保证同一时刻只有一个网络操作
         with self._net_lock:
             self._set_sync_state("pushing", "正在上传…")
+            self._sync_state["catChanged"] = False
             try:
                 items = self.store.load()
                 content = json.dumps(items, ensure_ascii=False, indent=2)
@@ -966,6 +1117,12 @@ class Api:
                     # 只有 meta 仍是本次推送时的值才写，避免覆盖更新的时间戳
                     if webdav_sync.read_meta(self.store.path.parent) == meta_before:
                         webdav_sync.write_meta(self.store.path.parent, now)
+                # 分类定义独立时间戳：按需推/拉，不让待办同步覆盖另一端更新的分类
+                cat_ok, cat_msg, cat_changed = self._sync_categories_once(cfg)
+                if cat_changed:
+                    self._sync_state["catChanged"] = True
+                if not cat_ok:
+                    ok, msg = False, f"{msg}；分类同步失败：{cat_msg}"
                 self._set_sync_state("ok" if ok else "error", msg, len(items))
                 _log(f"webdav push: {ok} {msg}")
                 return ok, msg
@@ -1041,46 +1198,67 @@ class Api:
             _log(f"backup before sync failed: {exc}")
             return ""
 
+    def _sync_cats_result(self, force: bool = False) -> tuple[bool, bool]:
+        """同步分类定义，返回 (是否成功, 本地分类是否变化)。须在 _net_lock 内调用。"""
+        self._sync_state["catChanged"] = False
+        try:
+            cat_ok, cat_msg, cat_changed = self._sync_categories_once(self._sync_cfg, force)
+            if cat_changed:
+                self._sync_state["catChanged"] = True
+            if not cat_ok:
+                _log(f"webdav categories sync failed: {cat_msg}")
+            return cat_ok, cat_changed
+        except Exception as exc:
+            _log(f"webdav categories sync error: {exc}")
+            return False, False
+
     def sync_pull(self, force: str = "0") -> str:
         """从云端拉。
         · force=1（用户点「从云端下载」）：强制用云端覆盖本地，不再反推 ——
           手动点下载就是明确「我要云端数据」，时间戳反推会让按钮像没反应/反向同步。
         · force=0（自动同步口径）：谁新用谁，覆盖前备份。
-        返回 {ok,msg,changed,count,backup}。
+        分类定义独立时间戳，同一次拉取中一并同步；返回 {ok,msg,changed,catChanged,count,backup}。
         """
         cfg = self._sync_cfg
         force_download = str(force).lower() in ("1", "true", "yes")
         if not cfg.ready:
             return json.dumps({"ok": False, "msg": "同步配置不完整", "changed": False,
-                               "count": 0, "backup": ""}, ensure_ascii=False)
+                               "catChanged": False, "count": 0, "backup": ""}, ensure_ascii=False)
+        if force_download:
+            # 用户明确要云端覆盖本地：取消还在排队的防抖推送，避免刚下完又被旧快照推回去
+            self._cancel_timer("_push_timer")
+            self._cancel_timer("_cat_push_timer")
 
         with self._net_lock:
             self._set_sync_state("pulling", "正在从云端拉取…")
             content, remote_ts, msg = webdav_sync.pull(cfg)
             if content is None:
+                # 云端还没有待办文件时，分类定义也该能独立上云（用户可能先改了分类）
+                _, cat_changed = self._sync_cats_result(force_download)
                 self._set_sync_state("error", msg)
                 return json.dumps({"ok": False, "msg": msg, "changed": False,
-                                   "count": 0, "backup": ""}, ensure_ascii=False)
+                                   "catChanged": cat_changed, "count": 0, "backup": ""}, ensure_ascii=False)
             try:
                 items = json.loads(content)
             except Exception as exc:
                 self._set_sync_state("error", f"云端格式错误: {exc}")
                 return json.dumps({"ok": False, "msg": f"云端格式错误: {exc}",
-                                   "changed": False, "count": 0, "backup": ""}, ensure_ascii=False)
+                                   "changed": False, "catChanged": False,
+                                   "count": 0, "backup": ""}, ensure_ascii=False)
             if not isinstance(items, list):
                 self._set_sync_state("error", "云端格式错误")
                 return json.dumps({"ok": False, "msg": "云端格式错误", "changed": False,
-                                   "count": 0, "backup": ""}, ensure_ascii=False)
+                                   "catChanged": False, "count": 0, "backup": ""}, ensure_ascii=False)
 
             local_ts = webdav_sync.read_meta(self.store.path.parent)
-            # ★两端时间戳一致 = 已经同步过了，直接结束（2026-12-07）：
-            #   启动时会自动拉一次，原逻辑会让 remote_ts == local_ts 也走「本地新」反推，
-            #   等于每次开机都白传一遍，同步状态还闪一下「正在上传」。
-            #   手动点「从云端下载」(force) 不受影响 —— 那是明确要强制覆盖。
+            # ★两端时间戳一致 = 已经同步过了，不重复推待办；但分类定义有自己的时间戳，
+            #   仍要同步一次（否则只改了分类时永远拉不到另一端的新分类）。
             if (not force_download and remote_ts and remote_ts == local_ts
                     and self.store.path.exists()):
+                _, cat_changed = self._sync_cats_result(force_download)
                 self._set_sync_state("ok", "已是最新", len(items))
                 return json.dumps({"ok": True, "msg": "已是最新", "changed": False,
+                                   "catChanged": cat_changed,
                                    "count": len(items), "backup": ""}, ensure_ascii=False)
             # ★保护本地数据：本地有文件但没 meta（老版本升级 / meta 丢失）时，
             #   绝不能让云端的空数据无声覆盖掉本地已有待办 —— 判本地新，反推上去。
@@ -1098,21 +1276,24 @@ class Api:
                     ok, push_msg = webdav_sync.push(cfg, payload, now)
                     if ok:
                         webdav_sync.write_meta(self.store.path.parent, now)
+                    _, cat_changed = self._sync_cats_result(False)
                     self._set_sync_state("ok" if ok else "error",
                                          "本地更新，已推到云端" if ok else f"反推失败：{push_msg}")
                     return json.dumps({
                         "ok": ok, "msg": "本地更新，已推到云端" if ok else f"反推失败：{push_msg}",
-                        "changed": False, "count": len(items), "backup": "",
+                        "changed": False, "catChanged": cat_changed,
+                        "count": len(items), "backup": "",
                     }, ensure_ascii=False)
                 except Exception as exc:
                     self._set_sync_state("error", str(exc))
                     return json.dumps({"ok": False, "msg": str(exc), "changed": False,
-                                       "count": 0, "backup": ""}, ensure_ascii=False)
+                                       "catChanged": False, "count": 0, "backup": ""}, ensure_ascii=False)
 
             backup = self._backup_before_overwrite()
             ok = self.store.save(items)
             if ok:
                 webdav_sync.write_meta(self.store.path.parent, remote_ts or int(time.time() * 1000))
+            _, cat_changed = self._sync_cats_result(force_download)
             result_msg = (f"已从云端同步 {len(items)} 条" if ok else "写入本地失败")
             if backup and ok:
                 result_msg += f"（覆盖前已备份：{Path(backup).name}）"
@@ -1120,22 +1301,17 @@ class Api:
             _log(f"webdav pull: saved={ok} remote_ts={remote_ts} local_ts={local_ts}")
             return json.dumps({
                 "ok": ok, "msg": result_msg, "changed": bool(ok),
-                "count": len(items), "backup": backup,
+                "catChanged": cat_changed, "count": len(items), "backup": backup,
             }, ensure_ascii=False)
 
     def sync_push(self) -> str:
         """手动推：取消防抖定时器，避免紧接着又推一次。"""
-        with self._sync_lock:
-            timer = self._push_timer
-            self._push_timer = None
-        if timer is not None:
-            try:
-                timer.cancel()
-            except Exception:
-                pass
+        self._cancel_timer("_push_timer")
+        self._cancel_timer("_cat_push_timer")
         ok, msg = self._do_push()
         return json.dumps({
             "ok": ok, "msg": msg,
+            "catChanged": bool(self._sync_state.get("catChanged")),
             "count": self._sync_state.get("count", 0),
         }, ensure_ascii=False)
 

@@ -26,6 +26,8 @@ from typing import Any
 DIR_NAME = "xixi-todo"
 FILE_NAME = "todos.json"
 META_NAME = "todos.meta.json"
+CAT_FILE_NAME = "categories.json"
+CAT_META_NAME = "categories.meta.json"
 CONFIG_FILE = "sync.json"
 
 # ---------- DPAPI：Windows 自带的凭据加密 ----------
@@ -197,27 +199,28 @@ def _ensure_dir(cfg: SyncConfig) -> bool:
         return False
 
 
-def push(cfg: SyncConfig, content: str, updated_at_ms: int) -> tuple[bool, str]:
-    """上传 todos.json + meta。meta 失败不否定主数据成功。"""
+def _push_file(cfg: SyncConfig, file_name: str, meta_name: str,
+               content: str, updated_at_ms: int) -> tuple[bool, str]:
+    """上传「数据文件 + 同名 meta」的标准流程。
+    meta 写失败不能报成功：云端「新内容+旧时间戳」会让另一端把旧数据反推上云覆盖。
+    """
     if not cfg.ready:
         return False, "同步配置不完整"
     if not _ensure_dir(cfg):
         return False, f"建不了目录 {DIR_NAME}"
     try:
         body = content.encode("utf-8")
-        with _request(cfg, "PUT", _file_url(cfg, FILE_NAME), body,
+        with _request(cfg, "PUT", _file_url(cfg, file_name), body,
                       {"Content-Type": "application/json; charset=utf-8"}):
             pass
         meta = json.dumps(
             {"updatedAt": int(updated_at_ms), "device": "windows"}, ensure_ascii=False
         ).encode("utf-8")
         try:
-            with _request(cfg, "PUT", _file_url(cfg, META_NAME), meta,
+            with _request(cfg, "PUT", _file_url(cfg, meta_name), meta,
                           {"Content-Type": "application/json; charset=utf-8"}):
                 pass
         except Exception as exc:
-            # ★meta 写失败不能报成功：云端「新内容+旧时间戳」会让另一端把旧数据
-            #   反推上云覆盖新数据（真丢数据）。必须让调用方知道这次推送没完成。
             return False, f"数据已传但时间戳写入失败：{exc}（请重试，否则另一端可能覆盖新数据）"
         return True, "已上传"
     except urllib.error.HTTPError as e:
@@ -226,23 +229,24 @@ def push(cfg: SyncConfig, content: str, updated_at_ms: int) -> tuple[bool, str]:
         return False, str(e) or "网络错误"
 
 
-def pull(cfg: SyncConfig) -> tuple[str | None, int, str]:
+def _pull_file(cfg: SyncConfig, file_name: str, meta_name: str,
+               missing_msg: str) -> tuple[str | None, int, str]:
     """返回 (内容, 云端时间戳, 提示)。云端没 meta 时时间戳为 0。"""
     if not cfg.ready:
         return None, 0, "同步配置不完整"
     try:
-        with _request(cfg, "GET", _file_url(cfg, FILE_NAME)) as r:
+        with _request(cfg, "GET", _file_url(cfg, file_name)) as r:
             content = r.read().decode("utf-8")
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            return None, 0, "云端还没有待办文件"
+            return None, 0, missing_msg
         return None, 0, f"HTTP {e.code}"
     except Exception as e:
         return None, 0, str(e) or "网络错误"
 
     ts = 0
     try:
-        with _request(cfg, "GET", _file_url(cfg, META_NAME)) as r:
+        with _request(cfg, "GET", _file_url(cfg, meta_name)) as r:
             meta = json.loads(r.read().decode("utf-8"))
             ts = int(meta.get("updatedAt", 0))
     except Exception:
@@ -250,8 +254,44 @@ def pull(cfg: SyncConfig) -> tuple[str | None, int, str]:
     return content, ts, "已下载"
 
 
+def push(cfg: SyncConfig, content: str, updated_at_ms: int) -> tuple[bool, str]:
+    """上传 todos.json + meta。"""
+    return _push_file(cfg, FILE_NAME, META_NAME, content, updated_at_ms)
+
+
+def pull(cfg: SyncConfig) -> tuple[str | None, int, str]:
+    """下载 todos.json + meta。"""
+    return _pull_file(cfg, FILE_NAME, META_NAME, "云端还没有待办文件")
+
+
+def push_categories(cfg: SyncConfig, content: str, updated_at_ms: int) -> tuple[bool, str]:
+    """上传 categories.json + categories.meta.json（与手机端同一套契约）。"""
+    return _push_file(cfg, CAT_FILE_NAME, CAT_META_NAME, content, updated_at_ms)
+
+
+def pull_categories(cfg: SyncConfig) -> tuple[str | None, int, str]:
+    """下载 categories.json + categories.meta.json。"""
+    return _pull_file(cfg, CAT_FILE_NAME, CAT_META_NAME, "云端还没有分类文件")
+
+
 def read_meta(data_dir: Path) -> int:
-    path = data_dir / META_NAME
+    return _read_local_meta(data_dir, META_NAME)
+
+
+def write_meta(data_dir: Path, updated_at_ms: int) -> None:
+    _write_local_meta(data_dir, META_NAME, updated_at_ms)
+
+
+def read_cat_meta(data_dir: Path) -> int:
+    return _read_local_meta(data_dir, CAT_META_NAME)
+
+
+def write_cat_meta(data_dir: Path, updated_at_ms: int) -> None:
+    _write_local_meta(data_dir, CAT_META_NAME, updated_at_ms)
+
+
+def _read_local_meta(data_dir: Path, name: str) -> int:
+    path = data_dir / name
     if not path.exists():
         return 0
     try:
@@ -260,9 +300,9 @@ def read_meta(data_dir: Path) -> int:
         return 0
 
 
-def write_meta(data_dir: Path, updated_at_ms: int) -> None:
-    path = data_dir / META_NAME
-    tmp = path.with_name(f"{META_NAME}.{time.time_ns()}.tmp")
+def _write_local_meta(data_dir: Path, name: str, updated_at_ms: int) -> None:
+    path = data_dir / name
+    tmp = path.with_name(f"{name}.{time.time_ns()}.tmp")
     tmp.write_text(
         json.dumps({"updatedAt": int(updated_at_ms), "device": "windows"}, ensure_ascii=False),
         encoding="utf-8",

@@ -2,8 +2,8 @@
 [Setup]
 AppId={{B4E1F0A2-7C3D-4A6E-9F21-3D5A8C2B7E10}
 AppName=xixiの待办
-AppVersion=1.8.1
-AppVerName=xixiの待办 1.8.1
+AppVersion=1.8.2
+AppVerName=xixiの待办 1.8.2
 AppPublisher=xixiの待办
 AppPublisherURL=https://github.com/NiUKinGDoM/xixi-todo-desktop
 AppSupportURL=https://github.com/NiUKinGDoM/xixi-todo-desktop
@@ -18,7 +18,7 @@ OutputBaseFilename=xixiの待办清单-安装包
 SetupIconFile=D:\Desktop\buddy\todo-glass\ui\app.ico
 UninstallDisplayIcon={app}\xixi-todo.exe
 UninstallDisplayName=xixiの待办
-VersionInfoVersion=1.8.1.0
+VersionInfoVersion=1.8.2.0
 VersionInfoDescription=xixiの待办 安装程序
 Compression=lzma2/max
 SolidCompression=yes

@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.5.2",
-  "version": "1.0.5.2",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.2/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.2/xixi-todo-android.apk",
-  "notes": "【新增】\n- 分类改为可编辑：设置 → 视图 → 分类管理，支持新增、重命名、改色、删除分类；删除后该分类下待办归入第一项，不丢数据\n【优化】\n- 年视图改为按估算高度贪心分列，消除空月份卡下方的大片空白；月份胶囊头改淡色通栏 + 彩色胶囊文字，对齐真机截图\n【修复】\n- 分类删除后清除残留的筛选状态，避免停在空分类",
-  "published": "2026-12-25T23:15:00",
-  "versionCode": 57,
+  "tag": "v1.0.5.3",
+  "version": "1.0.5.3",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.3/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.3/xixi-todo-android.apk",
+  "notes": "【新增】\n- 分类定义纳入 WebDAV 云端同步（categories.json + categories.meta.json）：与待办各自独立时间戳判新旧，手机与电脑的新增/重命名/改色/删除分类自动互通\n【优化】\n- 分类改动 2 秒防抖同步、切后台前补推；手动上传/下载一键同步待办与分类；分类格式统一去重与非法色过滤\n【修复】\n- 分类改名后该分类下待办同步迁移，不再掉回收集箱；云端分类更新后卡片分组缓存同步失效\n- 跨零点「今天」基准实时更新；手动下载后阻止分类防抖反推；云端删除待办清理多选幽灵 id；全选判定修正",
+  "published": "2026-12-25T23:40:00",
+  "versionCode": 58,
   "date": "2026-12-25"
 }

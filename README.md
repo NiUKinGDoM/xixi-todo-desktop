@@ -1,14 +1,14 @@
 # xixiの待办清单 · 电脑版（Windows）
 
 Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-app](https://github.com/NiUKinGDoM/xixi-todo-app)。
-两端填同一份 WebDAV 配置即可数据互通，共用云端 `xixi-todo/todos.json`。
+两端填同一份 WebDAV 配置即可数据互通，共用云端 `xixi-todo/todos.json` 与 `xixi-todo/categories.json`（分类定义独立同步）。
 本仓库只放电脑版代码与发布资产；手机版请去 App 仓库。
 
 ## 当前版本与下载
 
 | 平台 | 当前版本 | 下载资产 | 说明 |
 |---|---|---|---|
-| **电脑版（Windows）** | **v1.8.1** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
+| **电脑版（Windows）** | **v1.8.2** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
 
 > 版本清单见 [`version.json`](version.json)。详细更新说明见
 > [GitHub Releases](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases)。
@@ -46,7 +46,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 | 更新清单 | `version.json` | `version-android.json` |
 | 视觉 | 扁平化（纯色底、1px 分隔线） | Liquid 玻璃（真折射 + 手绘图标） |
 
-两端通过 WebDAV 共用同一份 `todos.json`，配置填一样即可互通。具体互通规则见下方「两端数据互通」。
+两端通过 WebDAV 共用 `todos.json` 与 `categories.json`，各自带独立时间戳，配置填一样即可互通。
 
 ## 电脑版安装
 
@@ -84,7 +84,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 | 最小化 / 关闭 | 标题栏右端两个按钮 |
 | 设置 | 完整视图：左侧栏底部「设置」；小卡片：右下角小齿轮 |
 
-- 数据保存在 `%APPDATA%\xixi-todo\todos.json`
+- 数据保存在 `%APPDATA%\xixi-todo\todos.json`，分类定义保存在 `%APPDATA%\xixi-todo\categories.json`
 - 窗口状态保存在 `%APPDATA%\xixi-todo\window.json`
 - 运行日志在 `%APPDATA%\xixi-todo\app.log`
 - 安装包约 12 MB，安装不依赖管理员权限。免安装运行请复制 `build/payload/xixi-todo` **整个目录**，只拷 exe 会缺运行时文件
@@ -203,6 +203,11 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 ---
 
 ## 更新日志
+
+### v1.8.2
+- **新增**：分类定义纳入 WebDAV 云端同步（`categories.json` + `categories.meta.json`），与待办各自独立时间戳判新旧，手机与电脑的新增/重命名/改色/删除分类自动互通
+- **优化**：分类改动 2 秒防抖同步、关窗前补推；手动上传/下载一键同步待办与分类；云端分类格式统一去重与非法色过滤
+- **修复**：分类胶囊转义用户自定义名称；强制下载取消防抖定时器避免旧快照反推；云端分类更新后筛选态与下拉框即时刷新；待办分类名长度上限统一为 12 字
 
 ### v1.8.1
 - **新增**：设置「视图」分区新增「分类管理」，支持新增/重命名/改色/删除分类，删除后该分类下待办归入第一项
