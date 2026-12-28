@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.5.4",
-  "version": "1.0.5.4",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.4/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.4/xixi-todo-android.apk",
-  "notes": "【新增】\n- 底部导航栏改为 iOS 26 Liquid Glass 悬浮胶囊：实时 backdrop blur + 轻微饱和度提升 + 顶部高光描边 + 柔和阴影，内容从底栏下方滚动穿过时真实透出；低版本自动降级半透明纯色\n- 长按指示器放大 1.15 倍变玻璃透镜（边缘折射 + 亮边高光 + 图标轻微放大），拖动实时跟随并随速度拉伸形变，经过 tab 有吸附感与触觉反馈，松手弹簧吸附并切页\n【优化】\n- 点按任意 tab 指示器同样以弹簧动画滑动过去，不再瞬间跳变\n- 设置开关滑块改玻璃质感，拖动拉伸形变、松手弹簧吸附到开/关位置\n【修复】\n- 设置开关点击只有开关效果、圆钮不滑动：显式 Animatable + 重组读取位移 + 支持手指拖动",
-  "published": "2026-12-28T17:55:00",
-  "versionCode": 59,
+  "tag": "v1.0.5.5",
+  "version": "1.0.5.5",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.5/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.5/xixi-todo-android.apk",
+  "notes": "【修复】\n- 长按底栏「拖这里、动那里、很难拖动」：原来 onDragStart 把胶囊起点设成旧选中格，现改为长按生效瞬间直接吸到手指所在格，并去掉慢速吸附阻尼，1:1 跟手\n- 长按底栏胶囊缩在底栏框内：恢复官方 LiquidBottomTabs 1.39 倍鼓起（56dp→78dp），上下各超出 64dp 底栏约 7dp，玻璃透镜浮出底栏框\n- 长按底栏出现两份名称和图标：移除镜像图标采样层，透镜只采样页面与底栏玻璃，图标只画一份\n- 设置开关「点一下不滑动」：graphicsLayer 的 translationX 在设置浮层里不生效（实测轨道变色但圆钮不动）；改用与底栏指示器同一套 Modifier.offset { IntOffset } 位移机制，点击显式跑弹簧动画，并删除滑块上残留的第二层 safeClickable\n【优化】\n- 底栏与长按玻璃透镜保留顶部高光/亮边高光，改用 0.3~0.4dp 细高光描边并去掉 1dp 硬白框；长按鼓起 1.39 倍超出底栏框；过格心增加轻微吸附感与触觉反馈\n- detectDragGesturesAfterLongPress 与 detectHorizontalDragGestures 置于 clickable 内层；底栏点按由父容器 detectTapGestures 处理；速度拉伸与弹簧吸附均可正常触发",
+  "published": "2026-12-28T18:08:00",
+  "versionCode": 60,
   "date": "2026-12-28"
 }

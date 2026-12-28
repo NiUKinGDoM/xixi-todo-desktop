@@ -656,18 +656,11 @@
 
     var head = document.createElement('div');
     head.className = 'cgroup-head';
-    var dot = document.createElement('span');
-    dot.className = 'cat-dot';
-    head.appendChild(dot);
+    // 与手机端 CardHeader 一致：分类名是椭圆胶囊横条（彩色文字 + 淡色胶囊底），
+    // 不再是通栏长方形色块里的纯文字
     var t = document.createElement('span');
+    t.className = 'cg-title-pill' + (pillTitle ? ' is-month' : '');
     t.textContent = title;
-    if (pillTitle) {
-      t.className = 'cat-pill-title';
-      t.style.setProperty('--cc', color);
-      head.removeChild(dot);
-    } else {
-      head.appendChild(dot);
-    }
     head.appendChild(t);
     if (rightText) {
       var n = document.createElement('span');
@@ -2008,6 +2001,11 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.8.4', d: '2026-12-28', items: [
+      '新增：小窗顶栏整条改悬浮椭圆胶囊横条，标题、计数与按钮都收进胶囊；分类标题改椭圆胶囊，去掉通栏长方形底色',
+      '优化：分类胶囊、计划分段与顶栏计数统一椭圆样式',
+      '修复：系统开启「减少动画」时保留设置开关圆钮的滑移反馈'
+    ]},
     { v: 'v1.8.3', d: '2026-12-28', items: [
       '新增：按 720p / 1080p / 2K / 4K 屏幕工作区自适应迷你卡片与完整视图尺寸，窗口不盖任务栏、大屏适度放大',
       '优化：补 720p 矮屏与大屏宽屏响应式布局，设置页与日历随窗口高度自适应',

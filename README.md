@@ -8,7 +8,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 
 | 平台 | 当前版本 | 下载资产 | 说明 |
 |---|---|---|---|
-| **电脑版（Windows）** | **v1.8.3** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
+| **电脑版（Windows）** | **v1.8.4** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
 
 > 版本清单见 [`version.json`](version.json)。详细更新说明见
 > [GitHub Releases](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases)。
@@ -203,6 +203,11 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 ---
 
 ## 更新日志
+
+### v1.8.4
+- **新增**：小窗顶栏整条改为悬浮椭圆胶囊横条（标题、计数与四个按钮都收进胶囊）；小窗分类标题改为椭圆胶囊横条，去掉生硬通栏长方形底色
+- **优化**：分类胶囊、计划分段与顶栏计数统一椭圆样式
+- **修复**：系统开启「减少动画」时保留设置开关圆钮的滑移反馈
 
 ### v1.8.3
 - **新增**：按 720p / 1080p / 2K / 4K 屏幕工作区自适应迷你卡片与完整视图尺寸，窗口不盖任务栏、大屏适度放大
