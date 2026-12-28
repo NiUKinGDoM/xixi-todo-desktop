@@ -30,7 +30,7 @@ from tray import SW_HIDE, SW_SHOW, TrayIcon
 APP_NAME = "xixiの待办清单"
 APP_ID = "xixi-todo"
 OLD_APP_ID = "TodoGlass"          # 改名前的数据目录，用于自动迁移
-VERSION = "1.8.2"
+VERSION = "1.8.3"
 REPO = "NiUKinGDoM/xixi-todo-desktop"
 
 # 界面上显示的短名，用户可在菜单里改（小卡片标题 / 侧边栏 / 窗口标题共用）
@@ -389,6 +389,73 @@ def write_autostart(enabled: bool) -> bool:
         return is_autostart_enabled()
 
 
+def screen_work_area(screen: Any) -> tuple[int, int, int, int]:
+    """屏幕工作区（扣除任务栏），单位与 pywebview.screens 一致（逻辑像素）。"""
+    sx = int(getattr(screen, "x", 0))
+    sy = int(getattr(screen, "y", 0))
+    sw = int(getattr(screen, "width", 1920))
+    sh = int(getattr(screen, "height", 1080))
+    frame = getattr(screen, "frame", None)
+    if frame is not None:
+        try:
+            wx, wy = int(frame.X), int(frame.Y)
+            ww, wh = int(frame.Width), int(frame.Height)
+            if ww > 100 and wh > 100:
+                return wx, wy, ww, wh
+        except Exception:
+            pass
+    # 取不到工作区时按常见任务栏 48px 估算
+    return sx, sy, sw, max(240, sh - 48)
+
+
+def fit_window_size(w: int, h: int, mode: str, screen: Any | None = None) -> tuple[int, int]:
+    """适配 720p / 1080p / 2K / 4K：按屏幕逻辑尺寸与工作区给出窗口尺寸。
+
+    FULL_W/FULL_H 与 MINI_PRESETS 是按 1080p 设计的基准；pywebview 已按显示器
+    DPI 自动做逻辑↔物理换算，这里统一在逻辑像素下分档：
+      · 小屏（720p，工作区高 ≤760）：完整视图收进工作区，不盖任务栏
+      · 标准（1080p）：保持设计尺寸
+      · 大屏（2K/4K，工作区高 ≥1250 或宽 ≥2200）：适度放大，避免大屏上过小
+    """
+    if screen is None:
+        try:
+            screens = list(webview.screens)
+            screen = screens[0] if screens else None
+        except Exception:
+            screen = None
+    if screen is None:
+        return int(w), int(h)
+
+    _sx, _sy, aw, ah = screen_work_area(screen)
+    aw, ah = max(320, aw), max(320, ah)
+    margin = 24
+    bw, bh = int(w), int(h)
+
+    small = ah <= 760
+    large = (aw >= 2200 or ah >= 1250)
+    if mode == "mini":
+        if small:
+            scale = min(1.0, (ah - 60) / 560.0)
+            bw, bh = int(bw * scale), int(bh * scale)
+        elif large:
+            scale = min(1.25, max(1.0, min(aw / 1920.0, ah / 1080.0)))
+            bw, bh = int(bw * scale), int(bh * scale)
+        bw = max(280, min(bw, aw - margin))
+        bh = max(360, min(bh, ah - margin))
+    else:
+        if small:
+            bw = min(bw, aw - margin)
+            bh = min(bh, ah - margin)
+        elif large:
+            scale = min(1.35, max(1.0, min(aw / 1920.0, ah / 1080.0)))
+            bw = max(FULL_W, min(int(FULL_W * scale), int(aw * 0.70), 1440))
+            bh = max(FULL_H, min(int(FULL_H * scale), int(ah * 0.72), 960))
+        else:
+            bw = min(bw, aw - margin)
+            bh = min(bh, ah - margin)
+    return max(240, bw), max(240, bh)
+
+
 def clamp_to_screen(x: int, y: int, w: int, h: int, margin: int = 8) -> tuple[int, int]:
     """把窗口位置收进「它所在那块屏幕」的可见范围。
 
@@ -401,6 +468,12 @@ def clamp_to_screen(x: int, y: int, w: int, h: int, margin: int = 8) -> tuple[in
     """
     try:
         sx, sy, sw, sh = _screen_for(x, y, w, h)
+        # 优先按工作区（扣任务栏）钳制，避免 720p 上窗口压住任务栏
+        for scr in getattr(webview, "screens", []):
+            if (int(getattr(scr, "x", 0)), int(getattr(scr, "y", 0)),
+                    int(getattr(scr, "width", 0)), int(getattr(scr, "height", 0))) == (sx, sy, sw, sh):
+                sx, sy, sw, sh = screen_work_area(scr)
+                break
     except Exception:
         return x, y
 
@@ -1780,6 +1853,7 @@ class Api:
 
         self.state["mini_preset"] = idx
         w, h, _name = MINI_PRESETS[idx]
+        w, h = fit_window_size(w, h, "mini")
         self.state.setdefault("mini", {})
         self.state["mini"]["w"] = w
         self.state["mini"]["h"] = h
@@ -1883,6 +1957,8 @@ class Api:
             w, h = self._mini_size()
         else:
             w, h = FULL_W, FULL_H
+        # 720p / 2K / 4K 按屏幕工作区自适应，1080p 保持设计尺寸
+        w, h = fit_window_size(w, h, mode)
 
         try:
             win.resize(w, h)
@@ -1901,6 +1977,7 @@ class Api:
                         pw, ph = self._mini_size()
                     else:
                         pw, ph = FULL_W, FULL_H
+                    pw, ph = fit_window_size(pw, ph, prev)
                     cx = int(win.x) + pw // 2
                     cy = int(win.y) + ph // 2
                     tx, ty = cx - w // 2, cy - h // 2
@@ -2420,6 +2497,8 @@ def main() -> None:
         导致客户区少掉一圈边框厚度（实测 380x560 会变成 364x521）。
         所以显示后再按目标尺寸 resize 一次，把尺寸拉回设计值。
         """
+        nonlocal width, height
+        width, height = fit_window_size(width, height, mode)
         _log(f"on_shown: mode={mode} target={width}x{height} collapsed={state.get('collapsed')}")
 
         try:
@@ -2445,11 +2524,12 @@ def main() -> None:
             if slot_state.get("x") is not None and slot_state.get("y") is not None:
                 tx, ty = int(slot_state["x"]), int(slot_state["y"])
             else:
-                # 默认贴右下角，任务栏上方留出空间
+                # 默认贴右下角（工作区已扣任务栏，不用再额外减任务栏高度）
                 scr = webview.screens[0]
+                sx, sy, sw, sh = screen_work_area(scr)
                 margin = 28
-                tx = scr.width - width - margin
-                ty = scr.height - height - margin - 60
+                tx = sx + sw - width - margin
+                ty = sy + sh - height - margin
             tx, ty = clamp_to_screen(tx, ty, width, height)
             window.move(tx, ty)
         except Exception as exc:

@@ -619,6 +619,13 @@
 
   function run() {
     var R = [];
+    t('设置开关圆钮有滑动过渡', function () {
+      var thumb = document.querySelector('.switch i');
+      if (!thumb) return '没有开关圆钮';
+      var st = getComputedStyle(thumb);
+      var dur = parseFloat(st.transitionDuration || '0');
+      return dur > 0 ? true : 'transition-duration=' + st.transitionDuration;
+    });
     // 2026-12-07 新增：更新日志入口 + 云同步按钮精简
     t('设置页有更新日志入口', function () {
       return !!document.getElementById('menuChangelog');
@@ -633,6 +640,20 @@
       var c = document.getElementById('logClose');
       if (c) c.click();
       return ok ? true : '弹窗没打开或没有版本条目';
+    });
+    t('更新日志条目统一【新增】【优化】【修复】', function () {
+      var m = document.getElementById('menuChangelog');
+      if (!m) return false;
+      m.click();
+      var body = document.getElementById('logBody');
+      var latest = body ? body.querySelector('.log-ver') : null;
+      var items = latest ? latest.querySelectorAll('li') : [];
+      var ok = items.length > 0 && Array.prototype.every.call(items, function (li) {
+        return /^【(新增|优化|修复)】/.test(li.textContent || '');
+      });
+      var c = document.getElementById('logClose');
+      if (c) c.click();
+      return ok ? true : '存在未加【】前缀的条目';
     });
     t('云同步按钮文字精简为两字', function () {
       var ids = ['syncSave', 'syncTest', 'syncDown', 'syncUp'];

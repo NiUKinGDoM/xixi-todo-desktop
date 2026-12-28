@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.5.3",
-  "version": "1.0.5.3",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.3/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.3/xixi-todo-android.apk",
-  "notes": "【新增】\n- 分类定义纳入 WebDAV 云端同步（categories.json + categories.meta.json）：与待办各自独立时间戳判新旧，手机与电脑的新增/重命名/改色/删除分类自动互通\n【优化】\n- 分类改动 2 秒防抖同步、切后台前补推；手动上传/下载一键同步待办与分类；分类格式统一去重与非法色过滤\n【修复】\n- 分类改名后该分类下待办同步迁移，不再掉回收集箱；云端分类更新后卡片分组缓存同步失效\n- 跨零点「今天」基准实时更新；手动下载后阻止分类防抖反推；云端删除待办清理多选幽灵 id；全选判定修正",
-  "published": "2026-12-25T23:40:00",
-  "versionCode": 58,
-  "date": "2026-12-25"
+  "tag": "v1.0.5.4",
+  "version": "1.0.5.4",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.4/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.4/xixi-todo-android.apk",
+  "notes": "【新增】\n- 底部导航栏改为 iOS 26 Liquid Glass 悬浮胶囊：实时 backdrop blur + 轻微饱和度提升 + 顶部高光描边 + 柔和阴影，内容从底栏下方滚动穿过时真实透出；低版本自动降级半透明纯色\n- 长按指示器放大 1.15 倍变玻璃透镜（边缘折射 + 亮边高光 + 图标轻微放大），拖动实时跟随并随速度拉伸形变，经过 tab 有吸附感与触觉反馈，松手弹簧吸附并切页\n【优化】\n- 点按任意 tab 指示器同样以弹簧动画滑动过去，不再瞬间跳变\n- 设置开关滑块改玻璃质感，拖动拉伸形变、松手弹簧吸附到开/关位置\n【修复】\n- 设置开关点击只有开关效果、圆钮不滑动：显式 Animatable + 重组读取位移 + 支持手指拖动",
+  "published": "2026-12-28T17:55:00",
+  "versionCode": 59,
+  "date": "2026-12-28"
 }

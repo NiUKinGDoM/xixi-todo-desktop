@@ -2008,6 +2008,11 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.8.3', d: '2026-12-28', items: [
+      '新增：按 720p / 1080p / 2K / 4K 屏幕工作区自适应迷你卡片与完整视图尺寸，窗口不盖任务栏、大屏适度放大',
+      '优化：补 720p 矮屏与大屏宽屏响应式布局，设置页与日历随窗口高度自适应',
+      '修复：系统开启「减少动画」时保留设置开关圆钮的滑移反馈'
+    ]},
     { v: 'v1.8.2', d: '2026-12-25', items: [
       '新增：分类定义纳入 WebDAV 云端同步（categories.json + categories.meta.json），与待办各自独立时间戳判新旧，双端分类增删改自动互通',
       '优化：分类改动 2 秒防抖同步、关窗前补推；手动上传/下载一键同步待办与分类；云端分类格式统一去重与非法色过滤',
@@ -2081,7 +2086,10 @@
       var dt = document.createElement('i'); dt.textContent = e.d;
       var ul = document.createElement('ul');
       e.items.forEach(function (s) {
-        var li = document.createElement('li'); li.textContent = s;
+        var li = document.createElement('li');
+        // 软件内弹窗用 textContent 渲染，不认 Markdown 的 ##；
+        // 统一成【新增】/【优化】/【修复】（对齐 version.json 的 notes 与经验文档）
+        li.textContent = s.replace(/^(新增|优化|修复)[：:]\s*/, '【$1】');
         ul.appendChild(li);
       });
       box.appendChild(h); box.appendChild(dt); box.appendChild(ul);

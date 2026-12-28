@@ -332,6 +332,7 @@ def run_suites() -> list[dict]:
         ("webdav sync", "tests/test_webdav_sync.py"),
         ("sync api", "tests/test_sync_api.py"),
         ("category sync", "tests/test_category_sync.py"),
+        ("screen fit", "tests/test_screen_fit.py"),
         ("liquid check", "../todo-android/tools/check_liquid.py"),
     ]
     py = ROOT / "venv/Scripts/python.exe"
