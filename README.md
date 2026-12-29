@@ -8,7 +8,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 
 | 平台 | 当前版本 | 下载资产 | 说明 |
 |---|---|---|---|
-| **电脑版（Windows）** | **v1.8.11** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
+| **电脑版（Windows）** | **v1.9.0** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
 
 > 版本清单见 [`version.json`](version.json)。详细更新说明见
 > [GitHub Releases](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases)。
@@ -204,7 +204,7 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 
 ## 更新日志
 
-### v1.8.11
+### v1.9.0
 - **修复**：添加区「＋ 分项」按钮逻辑：输完总任务点它先建总任务，再弹分项窗直接给该总任务加子任务；「继续添加」可连续加多条分项
 - **修复**：分项按钮尺寸按 v1.8.3 选项行对齐（不再撑满整行）；分项行只显示标题
 - **新增**：大项行内「+分项」按钮直接弹添加分项弹窗，只填内容，其余跟随大项
