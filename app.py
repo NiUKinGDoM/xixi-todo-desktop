@@ -22,6 +22,33 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+
+def _enable_dpi_awareness() -> None:
+    """进程级 PerMonitorV2 DPI 感知，必须在创建窗口 / import webview 之前调用。
+
+    否则 150% 缩放下 webview.screens 拿到物理像素（2560x1600），而 pywebview
+    winforms 的 move/resize 接收逻辑像素并内部再乘 1.5，贴边收起坐标被二次放大
+    到屏幕外（2540 -> 3810），窗口「消失」。
+    """
+    if sys.platform != "win32":
+        return
+    try:
+        # -4 = DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+        return
+    except Exception:
+        pass
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)  # PROCESS_PER_MONITOR_DPI_AWARE
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
+_enable_dpi_awareness()
+
 import webview
 
 import webdav_sync
@@ -30,7 +57,7 @@ from tray import SW_HIDE, SW_SHOW, TrayIcon
 APP_NAME = "xixiの待办清单"
 APP_ID = "xixi-todo"
 OLD_APP_ID = "TodoGlass"          # 改名前的数据目录，用于自动迁移
-VERSION = "1.8.4"
+VERSION = "1.8.5"
 REPO = "NiUKinGDoM/xixi-todo-desktop"
 
 # 界面上显示的短名，用户可在菜单里改（小卡片标题 / 侧边栏 / 窗口标题共用）
@@ -390,16 +417,21 @@ def write_autostart(enabled: bool) -> bool:
 
 
 def screen_work_area(screen: Any) -> tuple[int, int, int, int]:
-    """屏幕工作区（扣除任务栏），单位与 pywebview.screens 一致（逻辑像素）。"""
-    sx = int(getattr(screen, "x", 0))
-    sy = int(getattr(screen, "y", 0))
-    sw = int(getattr(screen, "width", 1920))
-    sh = int(getattr(screen, "height", 1080))
+    """屏幕工作区（扣除任务栏），统一为逻辑像素。
+
+    webview.screens / frame 给的是物理像素，必须除以 dpi_scale() 后再参与
+    窗口坐标计算，否则 150% 缩放下会被 pywebview 再放大一次。
+    """
+    scale = dpi_scale()
+    sx = round(int(getattr(screen, "x", 0)) / scale)
+    sy = round(int(getattr(screen, "y", 0)) / scale)
+    sw = round(int(getattr(screen, "width", 1920)) / scale)
+    sh = round(int(getattr(screen, "height", 1080)) / scale)
     frame = getattr(screen, "frame", None)
     if frame is not None:
         try:
-            wx, wy = int(frame.X), int(frame.Y)
-            ww, wh = int(frame.Width), int(frame.Height)
+            wx, wy = round(int(frame.X) / scale), round(int(frame.Y) / scale)
+            ww, wh = round(int(frame.Width) / scale), round(int(frame.Height) / scale)
             if ww > 100 and wh > 100:
                 return wx, wy, ww, wh
         except Exception:
@@ -470,8 +502,7 @@ def clamp_to_screen(x: int, y: int, w: int, h: int, margin: int = 8) -> tuple[in
         sx, sy, sw, sh = _screen_for(x, y, w, h)
         # 优先按工作区（扣任务栏）钳制，避免 720p 上窗口压住任务栏
         for scr in getattr(webview, "screens", []):
-            if (int(getattr(scr, "x", 0)), int(getattr(scr, "y", 0)),
-                    int(getattr(scr, "width", 0)), int(getattr(scr, "height", 0))) == (sx, sy, sw, sh):
+            if logical_screen(scr) == (sx, sy, sw, sh):
                 sx, sy, sw, sh = screen_work_area(scr)
                 break
     except Exception:
@@ -492,11 +523,8 @@ def clamp_to_screen(x: int, y: int, w: int, h: int, margin: int = 8) -> tuple[in
 
 def centered_position(w: int, h: int) -> tuple[int, int]:
     try:
-        scr = webview.screens[0]
-        return (
-            int(scr.x + (scr.width - w) // 2),
-            int(scr.y + (scr.height - h) // 2),
-        )
+        sx, sy, sw, sh = screen_work_area(webview.screens[0])
+        return sx + max(0, (sw - w) // 2), sy + max(0, (sh - h) // 2)
     except Exception:
         return 100, 100
 
@@ -511,6 +539,50 @@ def centered_position(w: int, h: int) -> tuple[int, int]:
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
 dwmapi = ctypes.windll.dwmapi
+
+
+def dpi_scale(hwnd: int = 0) -> float:
+    """物理像素 / 逻辑像素 比例（2K 屏 150% 缩放 = 1.5）。
+
+    pywebview winforms 的 API（win.x/y、resize、move）全部按**逻辑像素**收发，
+    内部再乘 GetDpiForWindow/96 转成物理像素；而 webview.screens 与 Win32
+    GetWindowRect 给的是**物理像素**。全工程统一换算到逻辑像素后才能一致。
+    """
+    if sys.platform != "win32":
+        return 1.0
+    try:
+        if hwnd:
+            d = int(user32.GetDpiForWindow(ctypes.c_void_p(hwnd)))
+            if d > 0:
+                return d / 96.0
+    except Exception:
+        pass
+    try:
+        d = int(user32.GetDpiForSystem())
+        if d > 0:
+            return d / 96.0
+    except Exception:
+        pass
+    try:
+        hdc = user32.GetDC(0)
+        d = int(gdi32.GetDeviceCaps(hdc, 88))  # LOGPIXELSX
+        user32.ReleaseDC(0, hdc)
+        if d > 0:
+            return d / 96.0
+    except Exception:
+        pass
+    return 1.0
+
+
+def logical_screen(screen: Any) -> tuple[int, int, int, int]:
+    """把 pywebview screen 的物理矩形换算成逻辑像素 (x, y, w, h)。"""
+    scale = dpi_scale()
+    return (
+        round(int(getattr(screen, "x", 0)) / scale),
+        round(int(getattr(screen, "y", 0)) / scale),
+        round(int(getattr(screen, "width", 1920)) / scale),
+        round(int(getattr(screen, "height", 1080)) / scale),
+    )
 
 # Windows 11 原生圆角（DWM 绘制，带抗锯齿与系统投影）
 DWMWA_WINDOW_CORNER_PREFERENCE = 33
@@ -577,8 +649,7 @@ def _screen_for(x: int, y: int, w: int, h: int) -> tuple[int, int, int, int]:
     best_area = -1
     try:
         for scr in webview.screens:
-            sx, sy = int(scr.x), int(scr.y)
-            sw, sh = int(scr.width), int(scr.height)
+            sx, sy, sw, sh = logical_screen(scr)
             ox = max(0, min(x + w, sx + sw) - max(x, sx))
             oy = max(0, min(y + h, sy + sh) - max(y, sy))
             area = ox * oy
@@ -589,17 +660,37 @@ def _screen_for(x: int, y: int, w: int, h: int) -> tuple[int, int, int, int]:
         _log(f"screen lookup failed: {exc}")
     if best is None:
         try:
-            scr = webview.screens[0]
-            best = (int(scr.x), int(scr.y), int(scr.width), int(scr.height))
+            best = logical_screen(webview.screens[0])
         except Exception:
             best = (0, 0, 1920, 1080)
     return best
 
 
-def _window_rect(hwnd: int) -> tuple[int, int, int, int]:
+def _window_rect_physical(hwnd: int) -> tuple[int, int, int, int]:
+    """Win32 原始窗口矩形（物理像素）。"""
     r = _RECT()
     user32.GetWindowRect(hwnd, ctypes.byref(r))
     return r.left, r.top, r.right - r.left, r.bottom - r.top
+
+
+def _window_rect(hwnd: int) -> tuple[int, int, int, int]:
+    """窗口矩形，统一为逻辑像素（与 pywebview 的 win.x/y/move/resize 一致）。"""
+    x, y, w, h = _window_rect_physical(hwnd)
+    scale = dpi_scale(hwnd)
+    return round(x / scale), round(y / scale), round(w / scale), round(h / scale)
+
+
+def rect_visible_on_any_screen(x: int, y: int, w: int, h: int) -> bool:
+    """恢复的窗口矩形是否与任一显示器相交（逻辑像素）。"""
+    try:
+        for scr in webview.screens:
+            sx, sy, sw, sh = logical_screen(scr)
+            # 贴边收起条只有 20 逻辑像素宽，阈值不能大于它
+            if min(x + w, sx + sw) - max(x, sx) > 2 and min(y + h, sy + sh) - max(y, sy) > 2:
+                return True
+    except Exception:
+        return True
+    return False
 
 
 def apply_round_region(win, radius: int = 22) -> bool:
@@ -614,10 +705,12 @@ def apply_round_region(win, radius: int = 22) -> bool:
     if not hwnd:
         return False
     try:
-        _x, _y, w, h = _window_rect(hwnd)
+        _x, _y, w, h = _window_rect_physical(hwnd)
         if w <= 0 or h <= 0:
             return False
-        rgn = gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, radius * 2, radius * 2)
+        # SetWindowRgn 用物理像素，圆角半径按 DPI 同比放大
+        r = round(radius * dpi_scale(hwnd))
+        rgn = gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, r * 2, r * 2)
         if not rgn:
             return False
         user32.SetWindowRgn(hwnd, rgn, True)
@@ -2046,6 +2139,12 @@ class Api:
                 return self.collapse_window(edge)
         # win.minimize() 内部是同步 Invoke，js_api 线程里会死锁，改走 user32
         win_minimize(_hwnd_of(win))
+        # 隐藏任务栏时最小化后找不到窗口，托盘气泡明确告知恢复方式
+        if self.state.get("hide_taskbar", True):
+            try:
+                self._ensure_tray().notify("已最小化到托盘，点击托盘图标可恢复")
+            except Exception:
+                pass
         return ""
 
     # ---------- 收进屏幕边缘 ----------
@@ -2530,6 +2629,11 @@ def main() -> None:
                 margin = 28
                 tx = sx + sw - width - margin
                 ty = sy + sh - height - margin
+            # 恢复的窗口若与任一显示器不相交（换屏、改缩放或旧版存了物理坐标），
+            # 自动重置到主屏中央，避免「程序在跑但看不到窗口」
+            if not rect_visible_on_any_screen(tx, ty, width, height):
+                _log(f"restore off-screen ({tx},{ty} {width}x{height}) -> centered")
+                tx, ty = centered_position(width, height)
             tx, ty = clamp_to_screen(tx, ty, width, height)
             window.move(tx, ty)
         except Exception as exc:

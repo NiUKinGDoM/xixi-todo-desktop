@@ -74,6 +74,28 @@ def main():
     w, h = appmod.fit_window_size(1080, 720, "full", Screen(800, 600, 1.0, 40))
     check("极端小屏仍有最小可用尺寸", w >= 240 and h >= 240 and w <= 776 and h <= 536, (w, h))
 
+    # ★2K 屏 150% 缩放（报告环境：物理 2560x1600 @144 DPI）：
+    #   webview.screens 给物理像素，pywebview move/resize 吃逻辑像素，
+    #   必须统一除以 1.5，避免贴边收起坐标被二次放大到屏幕外
+    orig_dpi, orig_screens = appmod.dpi_scale, appmod.webview.screens
+    try:
+        appmod.dpi_scale = lambda hwnd=0: 1.5
+        phys = Screen(2560, 1600, 1.5, 64)   # 物理 2560x1600，工作区高 1536
+        appmod.webview.screens = [phys]
+        lx, ly, lw, lh = appmod.logical_screen(phys)
+        check("2K@150% 物理->逻辑换算", (lx, ly, lw, lh) == (0, 0, 1707, 1067), (lx, ly, lw, lh))
+        ax, ay, aw, ah = appmod.screen_work_area(phys)
+        check("2K@150% 工作区换算为逻辑像素", aw == 1707 and ah == 1024, (aw, ah))
+        cx, cy = appmod.clamp_to_screen(2500, 900, 20, 104, margin=0)
+        check("2K@150% 贴边收起坐标不越出逻辑屏",
+              cx + 20 <= 1707 and round((cx + 20) * 1.5) <= 2560, (cx, cy))
+        check("2K@150% 旧版物理坐标判为屏外",
+              not appmod.rect_visible_on_any_screen(2540, 659, 20, 104))
+        check("2K@150% 逻辑坐标判为屏内",
+              appmod.rect_visible_on_any_screen(cx, cy, 20, 104))
+    finally:
+        appmod.dpi_scale, appmod.webview.screens = orig_dpi, orig_screens
+
     print(f"\n通过 {passed} / {passed + len(failed)}")
     if failed:
         print("失败:", failed)

@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.5.5",
-  "version": "1.0.5.5",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.5/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.5/xixi-todo-android.apk",
-  "notes": "【修复】\n- 长按底栏「拖这里、动那里、很难拖动」：原来 onDragStart 把胶囊起点设成旧选中格，现改为长按生效瞬间直接吸到手指所在格，并去掉慢速吸附阻尼，1:1 跟手\n- 长按底栏胶囊缩在底栏框内：恢复官方 LiquidBottomTabs 1.39 倍鼓起（56dp→78dp），上下各超出 64dp 底栏约 7dp，玻璃透镜浮出底栏框\n- 长按底栏出现两份名称和图标：移除镜像图标采样层，透镜只采样页面与底栏玻璃，图标只画一份\n- 设置开关「点一下不滑动」：graphicsLayer 的 translationX 在设置浮层里不生效（实测轨道变色但圆钮不动）；改用与底栏指示器同一套 Modifier.offset { IntOffset } 位移机制，点击显式跑弹簧动画，并删除滑块上残留的第二层 safeClickable\n【优化】\n- 底栏与长按玻璃透镜保留顶部高光/亮边高光，改用 0.3~0.4dp 细高光描边并去掉 1dp 硬白框；长按鼓起 1.39 倍超出底栏框；过格心增加轻微吸附感与触觉反馈\n- detectDragGesturesAfterLongPress 与 detectHorizontalDragGestures 置于 clickable 内层；底栏点按由父容器 detectTapGestures 处理；速度拉伸与弹簧吸附均可正常触发",
-  "published": "2026-12-28T18:08:00",
-  "versionCode": 60,
+  "tag": "v1.0.5.7",
+  "version": "1.0.5.7",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.7/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.7/xixi-todo-android.apk",
+  "notes": "【修复】\n- 卡片视图底栏失效：DampedDragAnimation 的手势 key 从 Unit 改为实例本身，切换 4 格→3 格时手势重新绑定；回调读格宽/状态走 rememberUpdatedState，切换视图后同步胶囊位置\n- 底栏滑动震动失效：SafeTap.appContext 从未注入，导致 SafeTap.tap(null) 静默不震、异常兜底提示也弹不出来；现于 MainActivity 注入全局 Context，底栏直接传 LocalView，长按生效与每跨过一格均触发轻触觉反馈（受设置页「震动反馈」开关控制）\n- 拖动高亮与震动点滞后：改用手指实时目标格计算，不再读滞后的 targetValue\n【优化】\n- 底栏视觉定型为 v1.0.5.5 认可的液态玻璃样式，卡片视图与普通视图共用同一底栏；开关点击滑移与拖动拉伸保持",
+  "published": "2026-12-28T21:16:00",
+  "versionCode": 62,
   "date": "2026-12-28"
 }

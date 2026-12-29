@@ -20,6 +20,9 @@
   // 从空列表（比如「已完成」）切回有内容的筛选时整列表都会重播一遍，像刷新。
   var enterIds = {};
   var leavingIds = {};
+  // 分项：选中大项后回车默认创建它的子项；completingIds 用于勾选动画期间防重复点击
+  var activeParentId = '';
+  var completingIds = {};
   // 卡片视图状态（与手机端一致：星标 / 计划 / 已完成）
   var cardTab = 'star';
   var cardSelCat = '';
@@ -106,6 +109,9 @@
     inputRepeat: $('inputRepeat'),
     repeatField: $('repeatField'),
     addBtn: $('addBtn'),
+    parentHint: $('parentHint'),
+    parentHintText: $('parentHintText'),
+    parentHintClear: $('parentHintClear'),
     clearDate: $('clearDate'),
     prioritySeg: $('prioritySeg'),
     parseHint: $('parseHint'),
@@ -727,7 +733,8 @@
     var grid = document.createElement('li');
     grid.className = 'cgrid';
     grid.setAttribute('role', 'presentation');
-    var active = todos.filter(function (t) { return !t.done; });
+    // 卡片视图只列大项，分项在普通列表里缩进展示（大项带 ↳ 进度）
+    var active = todos.filter(function (t) { return !t.done && !t.parentId; });
     var cats = CATEGORIES;
 
     if (winState.category_on && cardSelCat
@@ -934,7 +941,7 @@
   }
 
   function renderDoneCards(frag) {
-    var done = todos.filter(function (t) { return t.done; });
+    var done = todos.filter(function (t) { return t.done && !t.parentId; });
     var grid = document.createElement('li');
     grid.className = 'cgrid';
     var c = cgroupNode('已完成', '#35c08a', done.length + ' 项', done, '', '', '');
@@ -1048,7 +1055,21 @@
 
   function render(opts) {
     if (winState.card_view) { renderCardView(); return; }
-    var list = visibleTodos();
+    // 分项紧跟在大项下方显示，不单独出现在顶层；排序跟随大项
+    var rawList = visibleTodos();
+    var byParent = {};
+    rawList.forEach(function (t) {
+      if (!t.parentId) return;
+      (byParent[t.parentId] = byParent[t.parentId] || []).push(t);
+    });
+    var list = [];
+    rawList.forEach(function (t) {
+      if (t.parentId) return;
+      list.push(t);
+      var kids = byParent[t.id] || [];
+      kids.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+      kids.forEach(function (k) { list.push(k); });
+    });
     // 切筛选时列表整个换一批，没有「同一条从哪滑到哪」可言，
     // 省掉前后两轮 getBoundingClientRect（100 条就是 200 次读布局）
     var doFlip = !(opts && opts.skipFlip);
@@ -1144,7 +1165,9 @@
   function buildItem(t) {
     var li = document.createElement('li');
     li.className = 'todo-item' + (t.done ? ' is-done' : '')
-      + (isOverdue(t) ? ' is-overdue' : '') + (t.pinned ? ' is-pinned' : '');
+      + (isOverdue(t) ? ' is-overdue' : '') + (t.pinned ? ' is-pinned' : '')
+      + (t.parentId ? ' is-subtask' : '')
+      + (!t.parentId && activeParentId === t.id ? ' is-parent-active' : '');
     li.setAttribute('data-id', t.id);
     li.setAttribute('draggable', 'true');
 
@@ -1200,6 +1223,15 @@
       meta.appendChild(rt);
     }
 
+    // 大项显示分项进度「↳ 2/3」，点主体即可选中并回车追加分项
+    if (!t.parentId) {
+      var kids = todos.filter(function (x) { return x.parentId === t.id; });
+      if (kids.length) {
+        var doneKids = kids.filter(function (x) { return x.done; }).length;
+        meta.appendChild(tag('tag tag-subtask-count', '↳ ' + doneKids + '/' + kids.length));
+      }
+    }
+
     main.appendChild(meta);
 
     // 操作
@@ -1252,6 +1284,16 @@
       if (!li) return;
       var id = li.getAttribute('data-id');
       if (e.target.closest('.check')) { toggle(id); return; }
+      if (e.target.closest('.todo-main')) {
+        var t = findTodo(id);
+        // 点击大项主体：选中它，之后回车默认创建分项；再点或 Esc 取消
+        if (t && !t.parentId && !t.done) {
+          activeParentId = activeParentId === id ? '' : id;
+          syncParentHint();
+          render();
+        }
+        return;
+      }
       if (e.target.closest('.pin-btn')) { e.stopPropagation(); togglePin(id); return; }
       if (e.target.closest('.edit-btn')) { openModal(id); return; }
       if (e.target.closest('.del-btn')) { remove(id); return; }
@@ -1413,9 +1455,27 @@
     return (el.inputCategory && el.inputCategory.value) || (CATEGORIES[0] || DEFAULT_CATEGORIES[0]).name;
   }
 
+  /** 选中大项后给输入框显示「正在为 xxx 添加分项」提示，Esc 可取消 */
+  function syncParentHint() {
+    var p = activeParentId ? findTodo(activeParentId) : null;
+    if (!p || p.done || p.parentId) activeParentId = '';
+    if (el.parentHint) {
+      el.parentHint.hidden = !activeParentId;
+      if (activeParentId) {
+        el.parentHintText.textContent = '↳ 为「' + p.title + '」添加分项 · Enter 添加 / Esc 取消';
+        el.inputText.placeholder = '为「' + p.title + '」添加分项…';
+      } else {
+        el.inputText.placeholder = '添加待办…';
+      }
+    }
+  }
+
   function addTodo() {
     var raw = el.inputText.value.trim();
     if (!raw) { el.inputText.focus(); return; }
+
+    var parent = activeParentId ? findTodo(activeParentId) : null;
+    if (parent && (parent.done || parent.parentId)) { activeParentId = ''; parent = null; syncParentHint(); }
 
     var q = parseQuickInput(raw);
     var title = q.title || raw;
@@ -1429,6 +1489,7 @@
       repeat: q.repeat || composeRepeat || 'none',
       note: '',
       category: currentCategory(),
+      parentId: parent ? parent.id : '',
       done: false,
       createdAt: Date.now()
     };
@@ -1454,21 +1515,33 @@
     render();
     // 新任务排在最前：列表如果滚在下面，用户根本看不到它加上了
     scrollListTop();
-    // 小卡片里加完就收。抽屉展开时底部栏被淡掉，「+」也点不到，
-    // 等于没有明确的关闭入口 —— 以前只能点别处或按 Esc。
-    if (isMiniMode()) closeComposer();
+    // 分项模式保留选中态，方便连续给同一个大项追加分项
+    if (parent) {
+      syncParentHint();
+      el.inputText.focus();
+    } else if (isMiniMode()) closeComposer();
     else el.inputText.focus();
 
     var extras = [];
     if (task.due) extras.push(formatDue(task.due));
     if (task.time) extras.push(task.time);
     if (task.repeat !== 'none') extras.push(REPEAT_TEXT[task.repeat]);
-    toast('已添加' + (extras.length ? '：' + extras.join(' · ') : ''));
+    toast((parent ? '已添加分项' : '已添加') + (extras.length ? '：' + extras.join(' · ') : ''));
+  }
+
+  /** 圆钮弹一下：勾号绘制 + 轻微弹性缩放，避免「啪」一下跳走 */
+  function popCheck(id) {
+    var node = findItemNode(id);
+    var b = node ? node.querySelector('.check') : null;
+    if (!b) return;
+    b.classList.remove('is-popping');
+    void b.offsetWidth;   // 重启动画
+    b.classList.add('is-popping');
   }
 
   function toggle(id) {
     var t = findTodo(id);
-    if (!t) return;
+    if (!t || completingIds[id]) return;
 
     if (!t.done && t.repeat && t.repeat !== 'none') {
       // 重复任务：完成后直接滚到下一次，保持未完成
@@ -1480,14 +1553,51 @@
       t.doneAt = null;
       save();
       render();
+      popCheck(id);
       toast('已完成 · 下次 ' + formatDue(next) + (t.time ? ' ' + t.time : ''));
       return;
     }
 
-    t.done = !t.done;
-    t.doneAt = t.done ? Date.now() : null;
+    var nowDone = !t.done;
+    t.done = nowDone;
+    t.doneAt = nowDone ? Date.now() : null;
+    // 大项勾选/取消时，其分项同步完成/恢复
+    var kids = todos.filter(function (x) { return x.parentId === t.id; });
+    kids.forEach(function (k) { k.done = nowDone; k.doneAt = nowDone ? Date.now() : null; });
+    if (nowDone && activeParentId === t.id) { activeParentId = ''; syncParentHint(); }
     save();
-    render();
+
+    // 先在现有 DOM 圆钮上播勾号动画，动画结束后再重渲染换位/退场，
+    // 不立刻 render() —— 否则节点当场重建，勾号动画根本来不及播
+    var ids = [id].concat(kids.map(function (k) { return k.id; }));
+    var willDisappear = nowDone && (filter === 'today' || filter === 'pending' || filter === 'overdue');
+    ids.forEach(function (cid) {
+      var node = findItemNode(cid);
+      if (!node) return;
+      var b = node.querySelector('.check');
+      // 立即同步视觉状态（划线 + 圆钮），动画结束后再重排换位/退场
+      node.classList.toggle('is-done', nowDone);
+      if (b) {
+        b.classList.toggle('is-checked', nowDone);
+        b.classList.add('is-popping');
+        b.title = nowDone ? '标记为未完成' : '标记为完成';
+      }
+      if (willDisappear) {
+        completingIds[cid] = 1;
+        node.classList.add('is-completing');
+      }
+    });
+    var delay = prefersReducedMotion()
+      ? 0
+      : (willDisappear ? 390 : (nowDone ? 330 : 220));
+    if (delay) {
+      setTimeout(function () {
+        ids.forEach(function (cid) { delete completingIds[cid]; });
+        render();
+      }, delay);
+    } else {
+      render();
+    }
   }
 
   function togglePin(id) {
@@ -1515,10 +1625,21 @@
     for (var k = 0; k < todos.length; k++) if (todos[k].id === id) { at = k; break; }
     if (at < 0) return false;
     var name = todos[at].title;
+    // 大项删除时连带删除其分项，避免留下找不到父项的孤儿
+    var kidCount = 0;
+    todos = todos.filter(function (x) {
+      if (x.parentId === id) { kidCount++; return false; }
+      return true;
+    });
     todos.splice(at, 1);
+    if (activeParentId === id || (activeParentId && !findTodo(activeParentId))) {
+      activeParentId = '';
+      syncParentHint();
+    }
     save();
     render();
-    toast('已删除：' + (name.length > 18 ? name.slice(0, 18) + '…' : name));
+    toast('已删除：' + (name.length > 18 ? name.slice(0, 18) + '…' : name)
+      + (kidCount ? '（含 ' + kidCount + ' 个分项）' : ''));
     return true;
   }
 
@@ -1674,6 +1795,7 @@
       if (typeof raw.doneCount === 'number') item.doneCount = raw.doneCount;
       if (typeof raw.lastDoneAt === 'number') item.lastDoneAt = raw.lastDoneAt;
       if (typeof raw.category === 'string' && raw.category.trim()) item.category = raw.category.trim().slice(0, 12);
+      if (typeof raw.parentId === 'string' && raw.parentId.trim()) item.parentId = raw.parentId.trim().slice(0, 40);
       out.push(item);
     });
     return out;
@@ -2530,7 +2652,26 @@
     }
   });
 
+  if (el.parentHintClear) {
+    el.parentHintClear.addEventListener('click', function () {
+      activeParentId = '';
+      syncParentHint();
+      render();
+      el.inputText.focus();
+    });
+  }
+
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && activeParentId
+        && el.modalMask.hidden && el.settingsPanel.hidden
+        && (el.dlgMask ? el.dlgMask.hidden : true)
+        && (el.logMask ? el.logMask.hidden : true)) {
+      e.preventDefault();
+      activeParentId = '';
+      syncParentHint();
+      render();
+      return;
+    }
     if (e.key === 'Escape' && el.logMask && !el.logMask.hidden) {
       e.preventDefault();
       el.logMask.hidden = true;
@@ -3586,6 +3727,7 @@
       // 正常删空后启动内存本来就是 []，这条不会误伤。
       if (!next.length && todos.length) return;
       todos = next;
+      syncParentHint();
       render();
       // 小卡片里输入框在抽屉中，别抢焦点（否则一启动就弹开抽屉）
       if (!document.body.classList.contains('mode-mini')) el.inputText.focus();

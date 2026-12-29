@@ -7,6 +7,17 @@
 
   function run() {
     var R = [];
+    // 2026-12-29：完成圆钮 + 勾号动画 + 分项模式
+    t('勾选勾号与退场动画已接入', function () {
+      var s = document.styleSheets[0] ? document.styleSheets[0].cssRules : null;
+      var txt = Array.prototype.map.call(s || [], function (r) { return r.cssText || ''; }).join('');
+      return txt.indexOf('check-draw') >= 0 && txt.indexOf('item-complete') >= 0
+        ? true : '缺少 keyframes';
+    });
+    t('分项模式提示元素存在', function () {
+      var h = document.getElementById('parentHint');
+      return h && h.hidden ? true : '缺少 parentHint 或初始未隐藏';
+    });
     t('设置开关圆钮有滑动过渡', function () {
       var thumb = document.querySelector('.switch i');
       if (!thumb) return '没有开关圆钮';
@@ -142,6 +153,12 @@
     });
 
     /* ---- 勾选完成 ---- */
+    t('完成勾选按钮为圆形', function () {
+      var c = document.querySelector('.check');
+      if (!c) return '没有勾选按钮';
+      return getComputedStyle(c).borderRadius === '50%' ? true
+        : 'border-radius=' + getComputedStyle(c).borderRadius;
+    });
     t('勾选完成切换', function () {
       var id = A.todos[0].id;
       itemEl(id).querySelector('.check').click();

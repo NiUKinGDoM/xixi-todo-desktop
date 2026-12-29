@@ -684,20 +684,22 @@ body {
 .todo-item.is-done .todo-meta { opacity: 0.58; }
 .todo-item.is-overdue { background: rgba(255, 90, 95, 0.14); }
 
-/* 勾选框 */
+/* 勾选圆钮：圆形 + SVG 勾号描边动画 + 弹性缩放，勾选后不瞬间跳走 */
 .check {
   flex: none;
-  width: 22px; height: 22px;
-  border-radius: 7px;
+  width: 24px; height: 24px;
+  border-radius: 50%;
   border: 1.8px solid rgba(23, 27, 46, 0.24);
   background: rgba(255, 255, 255, 0.55);
   cursor: pointer;
   display: grid;
   place-items: center;
   padding: 0;
-  transition: background 0.22s var(--ease), border-color 0.22s var(--ease), transform 0.16s var(--ease);
+  transition: background 0.26s var(--ease), border-color 0.26s var(--ease),
+              box-shadow 0.26s var(--ease), transform 0.16s var(--ease);
 }
-.check svg { width: 13px; height: 13px; color: #fff; opacity: 0; transform: scale(0.5); transition: opacity 0.2s var(--ease), transform 0.28s var(--ease); }
+.check svg { width: 14px; height: 14px; color: #fff; opacity: 0; transform: scale(0.6); transition: opacity 0.18s var(--ease), transform 0.26s var(--ease); }
+.check svg path { stroke-dasharray: 24; stroke-dashoffset: 24; }
 .check:hover { border-color: var(--accent); transform: scale(1.08); }
 .check:active { transform: scale(0.9); }
 .check.is-checked {
@@ -706,6 +708,56 @@ body {
   box-shadow: 0 4px 10px -4px rgba(53, 192, 138, 0.8);
 }
 .check.is-checked svg { opacity: 1; transform: scale(1); }
+.check.is-checked svg path { animation: check-draw 0.34s var(--ease) 0.04s forwards; }
+@keyframes check-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+.check.is-popping { animation: check-pop 0.42s var(--ease); }
+@keyframes check-pop {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.22); }
+  68%  { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+/* 勾选完成后整行平滑退场，而不是瞬间消失 */
+.todo-item.is-completing {
+  pointer-events: none;
+  overflow: hidden;
+  animation: item-complete 0.38s var(--ease) forwards;
+}
+@keyframes item-complete {
+  0%   { opacity: 1; transform: translateX(0) scale(1); }
+  55%  { opacity: 0.72; transform: translateX(12px) scale(0.99); }
+  100% { opacity: 0; transform: translateX(28px) scale(0.96); }
+}
+
+/* 分项：缩进、细连接线、小圆钮；大项选中态高亮 */
+.todo-item.is-subtask {
+  margin-left: 34px;
+  padding: 9px 13px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 2px 0 0 rgba(75, 123, 255, 0.45);
+  border-radius: var(--r-sm);
+}
+.todo-item.is-subtask .check { width: 19px; height: 19px; }
+.todo-item.is-subtask .check svg { width: 11px; height: 11px; }
+.todo-item.is-subtask .todo-title { font-size: 13px; }
+.todo-item.is-subtask .drag-handle { display: none; }
+.todo-item.is-parent-active {
+  background: rgba(75, 123, 255, 0.12);
+  box-shadow: inset 0 0 0 1.5px rgba(75, 123, 255, 0.45),
+              0 6px 18px -10px rgba(20, 30, 70, 0.30);
+}
+.tag-subtask-count { color: var(--accent); background: rgba(75, 123, 255, 0.12); }
+.parent-hint {
+  display: flex; align-items: center; gap: 8px;
+  margin: 6px 2px 0; font-size: 12px; color: var(--accent);
+}
+.parent-hint[hidden] { display: none; }
+.parent-hint-clear {
+  border: 0; background: rgba(75, 123, 255, 0.14); color: var(--accent);
+  border-radius: 999px; width: 20px; height: 20px; line-height: 18px; cursor: pointer;
+}
+.parent-hint-clear:hover { background: rgba(75, 123, 255, 0.26); }
 
 .todo-main { flex: 1; min-width: 0; }
 .todo-title {
@@ -1174,7 +1226,7 @@ body.mode-mini .todo-item {
   background: rgba(255, 255, 255, 0.34);
 }
 
-body.mode-mini .check { width: 19px; height: 19px; border-radius: 6px; }
+body.mode-mini .check { width: 19px; height: 19px; border-radius: 50%; }
 body.mode-mini .check svg { width: 11px; height: 11px; }
 
 body.mode-mini .todo-title { font-size: 12.5px; line-height: 1.4; }
@@ -2112,7 +2164,7 @@ body { background: var(--canvas); }
 .check {
   background: var(--surface);
   border: 1.5px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: 50%;
 }
 .check.is-checked {
   background: var(--accent);

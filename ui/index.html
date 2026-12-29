@@ -378,6 +378,10 @@
             <input id="inputText" type="text" placeholder="添加待办…" autocomplete="off" spellcheck="false" maxlength="160">
             <button class="composer-add" id="addBtn" title="添加 (Enter)">添加</button>
           </div>
+          <div class="parent-hint" id="parentHint" hidden>
+            <span class="parent-hint-text" id="parentHintText"></span>
+            <button type="button" class="parent-hint-clear" id="parentHintClear" title="取消分项模式 (Esc)">×</button>
+          </div>
           <div class="composer-opts">
             <div class="seg" id="prioritySeg" role="group" aria-label="优先级">
               <button class="seg-btn" data-priority="high">高</button>
