@@ -1270,6 +1270,15 @@
     delBtn.title = '删除';
     delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5.4A1.4 1.4 0 0110.9 4h2.2a1.4 1.4 0 011.4 1.4V7M6.5 7l.8 12a1.6 1.6 0 001.6 1.5h6.2a1.6 1.6 0 001.6-1.5L17.5 7"/></svg>';
 
+    // 大项：明确的「+分项」按钮（点一下进入为该大项添加分项的模式）
+    if (!t.parentId && !t.done) {
+      var subBtn = document.createElement('button');
+      subBtn.className = 'icon-btn sub-btn';
+      subBtn.title = '添加分项';
+      subBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6v6a3 3 0 003 3h10"/><path d="M14 12l3 3-3 3"/><path d="M20 4v4M18 6h4"/></svg>';
+      acts.appendChild(subBtn);
+    }
+
     acts.appendChild(pinBtn);
     acts.appendChild(editBtn);
     acts.appendChild(delBtn);
@@ -1309,6 +1318,14 @@
           syncParentHint();
           render();
         }
+        return;
+      }
+      if (e.target.closest('.sub-btn')) {
+        e.stopPropagation();
+        activeParentId = id;
+        syncParentHint();
+        render();
+        if (el.inputText) el.inputText.focus();
         return;
       }
       if (e.target.closest('.pin-btn')) { e.stopPropagation(); togglePin(id); return; }
@@ -2141,6 +2158,15 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.8.7', d: '2026-12-30', items: [
+      '新增：大项行内「+分项」按钮，点一下直接进入为该大项添加分项的模式',
+      '优化：恢复方框风格，按钮、标签、输入框、分段回到小圆角方框'
+    ]},
+    { v: 'v1.8.6', d: '2026-12-29', items: [
+      '新增：快速语法支持 #分类（如「写周报 #工作」），自动归类并去掉标签',
+      '优化：全站小方框统一圆角，按钮、标签、图标钮、分段、输入框全部改为胶囊圆角',
+      '修复：补全 v1.8.5 更新日志记录'
+    ]},
     { v: 'v1.8.5', d: '2026-12-29', items: [
       '新增：大项回车默认创建分项，Esc 取消归属，卡片视图只显示大项',
       '新增：完成勾选改为圆形勾选钮，勾号描边动画与退场动画',
