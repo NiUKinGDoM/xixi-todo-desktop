@@ -205,6 +205,8 @@
     navCard: $('navCard'),
     navNormal: $('navNormal'),
     inputCategory: $('inputCategory'),
+    inputParent: $('inputParent'),
+    parentField: $('parentField'),
     editCategory: $('editCategory'),
     categoryField: $('categoryField'),
     editCategoryField: $('editCategoryField'),
@@ -1038,6 +1040,8 @@
         } else if (cardPlan === 'year') cardAnchor.setFullYear(cardAnchor.getFullYear() + v);
         render(); scrollListTop(); return;
       }
+      // ★卡片视图同样支持行内操作：勾选、点大项主体选中后回车加子项、+子项、置顶、编辑、删除
+      if (winState.card_view && handleTodoItemClick(e)) return;
       var cadd = e.target.closest('[data-cadd]');
       if (cadd) {
         var val = cadd.getAttribute('data-cadd');
@@ -1291,46 +1295,57 @@
     return li;
   }
 
+  function itemOf(target) {
+    return target && target.closest ? target.closest('.todo-item') : null;
+  }
+  function dropTarget(e) {
+    var li = itemOf(e.target);
+    if (!li || !dragId || dragId === li.getAttribute('data-id')) return null;
+    return li;
+  }
+
+  /** 行内操作：普通视图与卡片视图共用（勾选 / 选大项做分项 / 加子项 / 置顶 / 编辑 / 删除）
+   *  ★必须在顶层：卡片视图的点击委托在 bindListDelegates 之外也会调用它；
+   *  以前定义在 bindListDelegates 内部，卡片视图一点就 ReferenceError，整页按钮全失效。 */
+  function handleTodoItemClick(e) {
+    var li = itemOf(e.target);
+    if (!li) return false;
+    var id = li.getAttribute('data-id');
+    if (e.target.closest('.check')) { toggle(id); return true; }
+    if (e.target.closest('.todo-main')) {
+      var t = findTodo(id);
+      // 点击大项主体：选中它，之后回车默认创建分项；再点或 Esc 取消
+      if (t && !t.parentId && !t.done) {
+        activeParentId = activeParentId === id ? '' : id;
+        syncParentHint();
+        render();
+        if (el.inputText) el.inputText.focus();
+      }
+      return true;
+    }
+    if (e.target.closest('.sub-btn')) {
+      e.stopPropagation();
+      activeParentId = id;
+      syncParentHint();
+      render();
+      if (el.inputText) el.inputText.focus();
+      return true;
+    }
+    if (e.target.closest('.pin-btn')) { e.stopPropagation(); togglePin(id); return true; }
+    if (e.target.closest('.edit-btn')) { openModal(id); return true; }
+    if (e.target.closest('.del-btn')) { remove(id); return true; }
+    return false;
+  }
+
   /* ---------- 列表事件委托 ----------
      以前每条待办要绑 4 个 click + 5 个 drag 监听器，100 条就是 900 个，
      而且 render 每次重建列表都要重新绑一遍。现在只在容器上绑一次，
      节点随便重建，监听器数量恒定。 */
   function bindListDelegates() {
-    function itemOf(target) {
-      return target && target.closest ? target.closest('.todo-item') : null;
-    }
-    function dropTarget(e) {
-      var li = itemOf(e.target);
-      if (!li || !dragId || dragId === li.getAttribute('data-id')) return null;
-      return li;
-    }
-
     el.list.addEventListener('click', function (e) {
-      var li = itemOf(e.target);
-      if (!li) return;
-      var id = li.getAttribute('data-id');
-      if (e.target.closest('.check')) { toggle(id); return; }
-      if (e.target.closest('.todo-main')) {
-        var t = findTodo(id);
-        // 点击大项主体：选中它，之后回车默认创建分项；再点或 Esc 取消
-        if (t && !t.parentId && !t.done) {
-          activeParentId = activeParentId === id ? '' : id;
-          syncParentHint();
-          render();
-        }
-        return;
-      }
-      if (e.target.closest('.sub-btn')) {
-        e.stopPropagation();
-        activeParentId = id;
-        syncParentHint();
-        render();
-        if (el.inputText) el.inputText.focus();
-        return;
-      }
-      if (e.target.closest('.pin-btn')) { e.stopPropagation(); togglePin(id); return; }
-      if (e.target.closest('.edit-btn')) { openModal(id); return; }
-      if (e.target.closest('.del-btn')) { remove(id); return; }
+      // 普通视图走这里；卡片视图由上面的委托处理，避免同一次点击被处理两遍
+      if (winState.card_view) return;
+      handleTodoItemClick(e);
     });
 
     el.list.addEventListener('dragstart', function (e) {
@@ -1490,14 +1505,29 @@
   }
 
   /** 选中大项后给输入框显示「正在为 xxx 添加分项」提示，Esc 可取消 */
+  /** 同步「归属大项」下拉：添加待办时可直接选分项归属（普通视图 / 卡片视图共用） */
+  function syncParentSelect() {
+    if (!el.inputParent) return;
+    var html = '<option value="">独立待办</option>';
+    todos.forEach(function (t) {
+      if (t.parentId || t.done) return;
+      var label = t.title.length > 12 ? t.title.slice(0, 12) + '…' : t.title;
+      html += '<option value="' + escHtml(t.id) + '">↳ ' + escHtml(label) + '</option>';
+    });
+    el.inputParent.innerHTML = html;
+    el.inputParent.value = activeParentId || '';
+    if (el.parentField) el.parentField.classList.toggle('is-set', !!activeParentId);
+  }
+
   function syncParentHint() {
     var p = activeParentId ? findTodo(activeParentId) : null;
     if (!p || p.done || p.parentId) activeParentId = '';
+    syncParentSelect();
     if (el.parentHint) {
       el.parentHint.hidden = !activeParentId;
       if (activeParentId) {
-        el.parentHintText.textContent = '↳ 为「' + p.title + '」添加分项 · Enter 添加 / Esc 取消';
-        el.inputText.placeholder = '为「' + p.title + '」添加分项…';
+        el.parentHintText.textContent = '↳ 为「' + p.title + '」添加分项 · 时间/优先级跟随大项 · Enter 添加 / Esc 取消';
+        el.inputText.placeholder = '给「' + p.title + '」加分项（只填内容）…';
       } else {
         el.inputText.placeholder = '添加待办…';
       }
@@ -1527,6 +1557,15 @@
       done: false,
       createdAt: Date.now()
     };
+    // ★分项只填任务标题：时间 / 优先级 / 分类 / 重复全部跟随大项
+    if (parent) {
+      task.priority = parent.priority || 'medium';
+      task.due = parent.due || '';
+      task.time = parent.time || '';
+      task.repeat = parent.repeat || 'none';
+      task.category = parent.category || '';
+      task.note = '';
+    }
 
     // 新任务排在最前：给一个比现有 order 更小的值
     var minOrder = null;
@@ -1831,6 +1870,13 @@
       if (typeof raw.category === 'string' && raw.category.trim()) item.category = raw.category.trim().slice(0, 12);
       if (typeof raw.parentId === 'string' && raw.parentId.trim()) item.parentId = raw.parentId.trim().slice(0, 40);
       out.push(item);
+    });
+    // ★同步/导入兜底：父项不存在（另一端删了大项）或自指的分项，清掉 parentId 变普通待办，
+    //   否则渲染时被「分项跟随大项」过滤掉，看着像数据丢了
+    var rootIds = {};
+    out.forEach(function (t) { if (!t.parentId) rootIds[t.id] = 1; });
+    out.forEach(function (t) {
+      if (t.parentId && (t.parentId === t.id || !rootIds[t.parentId])) delete t.parentId;
     });
     return out;
   }
@@ -2158,6 +2204,14 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.8.8', d: '2026-12-30', items: [
+      '新增：添加待办可直接选「归属大项」建立分项，普通视图与卡片视图共用',
+      '新增：分项只填内容，时间、优先级、分类、重复跟随大项',
+      '修复：点击大项主体选中后回车创建分项在卡片视图不生效',
+      '修复：卡片视图补齐勾选、置顶、编辑、删除与 +分项 行内操作',
+      '修复：同步导入清理孤儿分项，避免数据被过滤隐藏',
+      '修复：分项清除按钮恢复方框小圆角'
+    ]},
     { v: 'v1.8.7', d: '2026-12-30', items: [
       '新增：大项行内「+分项」按钮，点一下直接进入为该大项添加分项的模式',
       '优化：恢复方框风格，按钮、标签、输入框、分段回到小圆角方框'
@@ -2623,6 +2677,14 @@
   /* ---------- 事件绑定 ---------- */
   bindListDelegates();
   el.addBtn.addEventListener('click', addTodo);
+  if (el.inputParent) {
+    el.inputParent.addEventListener('change', function () {
+      activeParentId = el.inputParent.value || '';
+      syncParentHint();
+      render();
+      if (el.inputText) el.inputText.focus();
+    });
+  }
 
   el.inputText.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); addTodo(); }
