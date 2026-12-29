@@ -3172,7 +3172,13 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
 .parent-hint-clear:hover { background: rgba(75, 123, 255, 0.26); }
 .parent-field { max-width: 148px; }
 .parent-field select { max-width: 118px; }
-.sub-add-btn { white-space: nowrap; }
+/* ★v1.8.3 的 .ghost-btn 默认 width:100%，这里覆盖成与 composer-opts 同高的紧凑按钮 */
+.sub-add-btn {
+  width: auto; flex: none; height: 30px; padding: 0 10px;
+  white-space: nowrap; border-radius: 9px; font-size: 12px;
+}
+.sub-add-btn:hover { background: rgba(255, 255, 255, 0.62); }
+.sub-add-btn:active { transform: scale(0.97); }
 .sub-inherit { font-size: 12px; color: var(--ink-3); margin: 8px 0 12px; }
 .sub-modal .modal-body { display: block; }
 .sub-modal .plain-input { width: 100%; }
@@ -3767,8 +3773,8 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
       </label>
     </div>
     <div class="modal-foot">
-      <button class="ghost-btn" id="subCancel">取消</button>
-      <button class="primary-btn" id="subSave">保存</button>
+      <button class="ghost-btn" id="subCancel">完成</button>
+      <button class="primary-btn" id="subSave">继续添加</button>
     </div>
   </div>
 </div>
@@ -4998,6 +5004,11 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
         return sub && sub.title === '分项A' && sub.priority === 'high' &&
           sub.due === '2026-12-30' && sub.category === '收集箱' ? true : JSON.stringify(sub);
       });
+      t('保存分项后弹窗保持打开可继续添加', function () {
+        return !document.getElementById('subMask').hidden &&
+          document.getElementById('subText').value === '' ? true : '弹窗关闭或内容未清';
+      });
+      document.getElementById('subCancel').click();
       A.render();
       var subRow = document.querySelector('.todo-item.is-subtask');
       t('分项行不显示优先级或日期标签', function () {
@@ -5008,6 +5019,19 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
         return !document.getElementById('subMask').hidden ? true : '未弹出';
       });
       document.getElementById('subCancel').click();
+      document.getElementById('inputText').value = '总任务X';
+      document.getElementById('subAddBtn').click();
+      var parentX = A.todos.filter(function (x) { return x.title === '总任务X' && !x.parentId; })[0];
+      t('点＋分项先建总任务再预选该大项弹窗', function () {
+        return parentX && !document.getElementById('subMask').hidden &&
+          document.getElementById('subParent').value === parentX.id ? true : '逻辑不对';
+      });
+      document.getElementById('subText').value = '子任务Y';
+      document.getElementById('subSave').click();
+      t('分项弹窗保存给总任务加子任务', function () {
+        return A.todos.some(function (x) { return x.title === '子任务Y' && x.parentId === parentX.id; })
+          ? true : '没建分项';
+      });
       A.todos = snap;
       A.render();
     } catch (e) { R.push("ERR 分项检查 :: " + e.message); }

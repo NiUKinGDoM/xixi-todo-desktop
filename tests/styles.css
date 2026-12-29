@@ -3165,7 +3165,13 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
 .parent-hint-clear:hover { background: rgba(75, 123, 255, 0.26); }
 .parent-field { max-width: 148px; }
 .parent-field select { max-width: 118px; }
-.sub-add-btn { white-space: nowrap; }
+/* ★v1.8.3 的 .ghost-btn 默认 width:100%，这里覆盖成与 composer-opts 同高的紧凑按钮 */
+.sub-add-btn {
+  width: auto; flex: none; height: 30px; padding: 0 10px;
+  white-space: nowrap; border-radius: 9px; font-size: 12px;
+}
+.sub-add-btn:hover { background: rgba(255, 255, 255, 0.62); }
+.sub-add-btn:active { transform: scale(0.97); }
 .sub-inherit { font-size: 12px; color: var(--ink-3); margin: 8px 0 12px; }
 .sub-modal .modal-body { display: block; }
 .sub-modal .plain-input { width: 100%; }

@@ -1172,6 +1172,11 @@
         return sub && sub.title === '分项A' && sub.priority === 'high' &&
           sub.due === '2026-12-30' && sub.category === '收集箱' ? true : JSON.stringify(sub);
       });
+      t('保存分项后弹窗保持打开可继续添加', function () {
+        return !document.getElementById('subMask').hidden &&
+          document.getElementById('subText').value === '' ? true : '弹窗关闭或内容未清';
+      });
+      document.getElementById('subCancel').click();
       A.render();
       var subRow = document.querySelector('.todo-item.is-subtask');
       t('分项行不显示优先级或日期标签', function () {
@@ -1182,6 +1187,19 @@
         return !document.getElementById('subMask').hidden ? true : '未弹出';
       });
       document.getElementById('subCancel').click();
+      document.getElementById('inputText').value = '总任务X';
+      document.getElementById('subAddBtn').click();
+      var parentX = A.todos.filter(function (x) { return x.title === '总任务X' && !x.parentId; })[0];
+      t('点＋分项先建总任务再预选该大项弹窗', function () {
+        return parentX && !document.getElementById('subMask').hidden &&
+          document.getElementById('subParent').value === parentX.id ? true : '逻辑不对';
+      });
+      document.getElementById('subText').value = '子任务Y';
+      document.getElementById('subSave').click();
+      t('分项弹窗保存给总任务加子任务', function () {
+        return A.todos.some(function (x) { return x.title === '子任务Y' && x.parentId === parentX.id; })
+          ? true : '没建分项';
+      });
       A.todos = snap;
       A.render();
     } catch (e) { R.push("ERR 分项检查 :: " + e.message); }

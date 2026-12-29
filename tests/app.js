@@ -1556,9 +1556,11 @@
     };
     todos.unshift(task);
     save();
-    closeSubtaskDialog();
     render();
-    toast('已添加分项');
+    // ★连续添加分项：保存后不清弹窗，只清内容、保持归属，可继续加下一条
+    el.subText.value = '';
+    el.subText.focus();
+    toast('已添加分项，可继续添加');
   }
 
   /** 选中大项后给输入框显示「正在为 xxx 添加分项」提示，Esc 可取消 */
@@ -1657,6 +1659,7 @@
     if (task.time) extras.push(task.time);
     if (task.repeat !== 'none') extras.push(REPEAT_TEXT[task.repeat]);
     toast((parent ? '已添加分项' : '已添加') + (extras.length ? '：' + extras.join(' · ') : ''));
+    return task.id;
   }
 
   /** 圆钮弹一下：勾号绘制 + 轻微弹性缩放，避免「啪」一下跳走 */
@@ -2263,10 +2266,9 @@
   var CHANGELOG = [
     { v: 'v1.8.10', d: '2026-12-30', items: [
       '【优化】整体样式回到 v1.8.3，功能全部保留',
-      '【新增】添加区「＋ 分项」按钮，添加待办时即可直接弹窗加分项',
-      '【新增】大项行内「+分项」按钮点击后直接弹添加分项弹窗，只填内容，其余跟随大项',
-      '【修复】分项行不再显示优先级、日期、重复等继承信息，只显示任务标题',
-      '【修复】卡片视图按钮失效与 +分项 按钮点击（v1.8.9 已修）'
+      '【新增】添加区「＋ 分项」按钮：输完总任务点它先建总任务，再打开分项弹窗直接加子任务，「继续添加」可连续加多条',
+      '【新增】大项行内「+分项」按钮直接弹添加分项弹窗，只填内容，其余跟随大项',
+      '【修复】分项行不再显示优先级、日期、重复等继承信息；分项按钮尺寸与选项行对齐'
     ]},
     { v: 'v1.8.9', d: '2026-12-30', items: [
       '修复：卡片视图按钮点击全部失效（点击处理函数作用域错误导致 ReferenceError）',
@@ -2755,7 +2757,11 @@
       if (el.inputText) el.inputText.focus();
     });
   }
-  if (el.subAddBtn) el.subAddBtn.addEventListener('click', function () { openSubtaskDialog(''); });
+  if (el.subAddBtn) el.subAddBtn.addEventListener('click', function () {
+    // ★上面输完总任务后点「＋ 分项」：先建总任务，再直接给这个总任务加子任务
+    var newId = el.inputText.value.trim() ? addTodo() : '';
+    openSubtaskDialog(newId);
+  });
   if (el.subClose) el.subClose.addEventListener('click', closeSubtaskDialog);
   if (el.subCancel) el.subCancel.addEventListener('click', closeSubtaskDialog);
   if (el.subSave) el.subSave.addEventListener('click', commitSubtaskDialog);
