@@ -1350,6 +1350,16 @@
      而且 render 每次重建列表都要重新绑一遍。现在只在容器上绑一次，
      节点随便重建，监听器数量恒定。 */
   function bindListDelegates() {
+    // O(1) 维护当前放置指示行：快速拖过相邻行时不会同时留下两条指示线，
+    // 也不用每次 dragover 都 querySelectorAll 扫整个列表
+    var lastDropLi = null;
+    function clearDropMark() {
+      if (lastDropLi) {
+        lastDropLi.classList.remove('drop-before', 'drop-after');
+        lastDropLi = null;
+      }
+    }
+
     el.list.addEventListener('click', function (e) {
       // 普通视图走这里；卡片视图由上面的委托处理，避免同一次点击被处理两遍
       if (winState.card_view) return;
@@ -1368,6 +1378,7 @@
     el.list.addEventListener('dragend', function (e) {
       var li = itemOf(e.target);
       dragId = null;
+      clearDropMark();
       if (li) li.classList.remove('is-dragging');
       var marks = el.list.querySelectorAll('.drop-before, .drop-after');
       for (var i = 0; i < marks.length; i++) {
@@ -1380,15 +1391,18 @@
       if (!li) return;
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      if (lastDropLi !== li) {
+        clearDropMark();
+        lastDropLi = li;
+      }
       var r = li.getBoundingClientRect();
       var after = (e.clientY - r.top) > r.height / 2;
       li.classList.toggle('drop-after', after);
       li.classList.toggle('drop-before', !after);
     });
 
-    el.list.addEventListener('dragleave', function (e) {
-      var li = itemOf(e.target);
-      if (li) li.classList.remove('drop-before', 'drop-after');
+    el.list.addEventListener('dragleave', function () {
+      clearDropMark();
     });
 
     el.list.addEventListener('drop', function (e) {
@@ -1397,7 +1411,7 @@
       e.preventDefault();
       var r = li.getBoundingClientRect();
       var after = (e.clientY - r.top) > r.height / 2;
-      li.classList.remove('drop-before', 'drop-after');
+      clearDropMark();
       moveTodo(dragId, li.getAttribute('data-id'), after);
     });
   }
@@ -1567,7 +1581,7 @@
   /** 同步「归属大项」下拉：添加待办时可直接选分项归属（普通视图 / 卡片视图共用） */
   function syncParentSelect() {
     if (!el.inputParent) return;
-    var html = '<option value="">＋ 添加分项</option>';
+    var html = '<option value="">添加分项</option>';
     todos.forEach(function (t) {
       if (t.parentId || t.done) return;
       var label = t.title.length > 12 ? t.title.slice(0, 12) + '…' : t.title;
@@ -2264,6 +2278,10 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.9.1', d: '2026-12-30', items: [
+      '【优化】拖拽排序的放置指示改为 O(1) 跟踪当前行，快速拖过相邻行不再残留两条指示线',
+      '【修复】「分项」「新增分类」「添加分项」等纯文字按钮去掉「＋」号，统一文字风格'
+    ]},
     { v: 'v1.9.0', d: '2026-12-30', items: [
       '【修复】添加区「＋ 分项」按钮：输完总任务点它先建总任务，再打开分项弹窗直接加子任务',
       '【修复】分项弹窗「继续添加」可连续加多条分项，保存后自动清空内容、保持归属',

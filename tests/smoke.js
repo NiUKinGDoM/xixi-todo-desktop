@@ -1151,8 +1151,8 @@
       var A = window.__todoApp;
       var snap = A.todos.slice();
       var inp = document.getElementById('inputParent');
-      t('添加区有「＋ 添加分项」下拉与按钮', function () {
-        return inp && inp.options[0] && inp.options[0].text === '＋ 添加分项' &&
+      t('添加区有「添加分项」下拉与按钮', function () {
+        return inp && inp.options[0] && inp.options[0].text === '添加分项' &&
           document.getElementById('subAddBtn') ? true : '缺少分项入口';
       });
       A.todos = [{ id: 'pTest', title: '大项测试', priority: 'high', due: '2026-12-30',

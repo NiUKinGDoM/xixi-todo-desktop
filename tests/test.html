@@ -3595,7 +3595,7 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h16M4 17.5h10"/><circle cx="18" cy="17.5" r="2.5"/></svg>
               <select id="inputCategory" aria-label="分类"></select>
             </label>
-            <button type="button" class="ghost-btn sub-add-btn" id="subAddBtn" title="添加分项">＋ 分项</button>
+            <button type="button" class="ghost-btn sub-add-btn" id="subAddBtn" title="添加分项">分项</button>
             <label class="category-field parent-field" id="parentField" title="作为分项归属到某个大项">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6v6a3 3 0 003 3h10"/><path d="M14 12l3 3-3 3"/></svg>
               <select id="inputParent" aria-label="归属大项"></select>
@@ -3678,7 +3678,7 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
       </div>
     </div>
     <div class="modal-foot">
-      <button class="ghost-btn" id="catAdd">＋ 新增分类</button>
+      <button class="ghost-btn" id="catAdd">新增分类</button>
       <button class="primary-btn" id="catDone">完成</button>
     </div>
   </div>
@@ -4983,8 +4983,8 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
       var A = window.__todoApp;
       var snap = A.todos.slice();
       var inp = document.getElementById('inputParent');
-      t('添加区有「＋ 添加分项」下拉与按钮', function () {
-        return inp && inp.options[0] && inp.options[0].text === '＋ 添加分项' &&
+      t('添加区有「添加分项」下拉与按钮', function () {
+        return inp && inp.options[0] && inp.options[0].text === '添加分项' &&
           document.getElementById('subAddBtn') ? true : '缺少分项入口';
       });
       A.todos = [{ id: 'pTest', title: '大项测试', priority: 'high', due: '2026-12-30',
