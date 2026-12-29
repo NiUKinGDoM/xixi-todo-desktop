@@ -205,8 +205,6 @@
     navCard: $('navCard'),
     navNormal: $('navNormal'),
     inputCategory: $('inputCategory'),
-    inputParent: $('inputParent'),
-    parentField: $('parentField'),
     subAddBtn: $('subAddBtn'),
     subMask: $('subMask'),
     subClose: $('subClose'),
@@ -1578,24 +1576,9 @@
   }
 
   /** 选中大项后给输入框显示「正在为 xxx 添加分项」提示，Esc 可取消 */
-  /** 同步「归属大项」下拉：添加待办时可直接选分项归属（普通视图 / 卡片视图共用） */
-  function syncParentSelect() {
-    if (!el.inputParent) return;
-    var html = '<option value="">添加分项</option>';
-    todos.forEach(function (t) {
-      if (t.parentId || t.done) return;
-      var label = t.title.length > 12 ? t.title.slice(0, 12) + '…' : t.title;
-      html += '<option value="' + escHtml(t.id) + '">↳ ' + escHtml(label) + '</option>';
-    });
-    el.inputParent.innerHTML = html;
-    el.inputParent.value = activeParentId || '';
-    if (el.parentField) el.parentField.classList.toggle('is-set', !!activeParentId);
-  }
-
   function syncParentHint() {
     var p = activeParentId ? findTodo(activeParentId) : null;
     if (!p || p.done || p.parentId) activeParentId = '';
-    syncParentSelect();
     if (el.parentHint) {
       el.parentHint.hidden = !activeParentId;
       if (activeParentId) {
@@ -2278,6 +2261,10 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.9.2', d: '2026-12-30', items: [
+      '【优化】去掉添加区多余的归属大项下拉，输入区更简洁；分项仍通过「分项」按钮与大项行内入口添加',
+      '【修复】清理归属下拉遗留样式与同步逻辑，避免空控件残留'
+    ]},
     { v: 'v1.9.1', d: '2026-12-30', items: [
       '【优化】拖拽排序的放置指示改为 O(1) 跟踪当前行，快速拖过相邻行不再残留两条指示线',
       '【修复】「分项」「新增分类」「添加分项」等纯文字按钮去掉「＋」号，统一文字风格'
@@ -2774,14 +2761,6 @@
   /* ---------- 事件绑定 ---------- */
   bindListDelegates();
   el.addBtn.addEventListener('click', addTodo);
-  if (el.inputParent) {
-    el.inputParent.addEventListener('change', function () {
-      activeParentId = el.inputParent.value || '';
-      syncParentHint();
-      render();
-      if (el.inputText) el.inputText.focus();
-    });
-  }
   if (el.subAddBtn) el.subAddBtn.addEventListener('click', function () {
     // ★上面输完总任务后点「＋ 分项」：先建总任务，再直接给这个总任务加子任务
     var newId = el.inputText.value.trim() ? addTodo() : '';

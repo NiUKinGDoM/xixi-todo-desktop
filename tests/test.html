@@ -3170,8 +3170,6 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
   border-radius: 6px; width: 20px; height: 20px; line-height: 18px; cursor: pointer;
 }
 .parent-hint-clear:hover { background: rgba(75, 123, 255, 0.26); }
-.parent-field { max-width: 148px; }
-.parent-field select { max-width: 118px; }
 /* ★v1.8.3 的 .ghost-btn 默认 width:100%，这里覆盖成与 composer-opts 同高的紧凑按钮 */
 .sub-add-btn {
   width: auto; flex: none; height: 30px; padding: 0 10px;
@@ -3596,10 +3594,6 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
               <select id="inputCategory" aria-label="分类"></select>
             </label>
             <button type="button" class="ghost-btn sub-add-btn" id="subAddBtn" title="添加分项">分项</button>
-            <label class="category-field parent-field" id="parentField" title="作为分项归属到某个大项">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6v6a3 3 0 003 3h10"/><path d="M14 12l3 3-3 3"/></svg>
-              <select id="inputParent" aria-label="归属大项"></select>
-            </label>
             <span class="parse-hint" id="parseHint" hidden></span>
           </div>
         </div>
@@ -4982,10 +4976,9 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
     try {
       var A = window.__todoApp;
       var snap = A.todos.slice();
-      var inp = document.getElementById('inputParent');
-      t('添加区有「添加分项」下拉与按钮', function () {
-        return inp && inp.options[0] && inp.options[0].text === '添加分项' &&
-          document.getElementById('subAddBtn') ? true : '缺少分项入口';
+      t('添加区有分项按钮，且无多余归属下拉', function () {
+        return !document.getElementById('inputParent') &&
+          document.getElementById('subAddBtn') ? true : '分项入口异常';
       });
       A.todos = [{ id: 'pTest', title: '大项测试', priority: 'high', due: '2026-12-30',
         time: '', repeat: 'none', note: '', done: false, createdAt: Date.now(), category: '收集箱' }];

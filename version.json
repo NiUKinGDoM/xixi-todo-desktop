@@ -1,7 +1,7 @@
 {
-  "version": "1.9.1",
+  "version": "1.9.2",
   "date": "2026-12-30",
-  "notes": "【优化】\n- 拖拽排序的放置指示改为 O(1) 跟踪当前行，快速拖过相邻行不再残留两条指示线，并减少每帧列表扫描\n【修复】\n- 「分项」「新增分类」「添加分项」等纯文字按钮去掉「＋」号，统一文字风格",
+  "notes": "【优化】\n- 去掉添加区多余的归属大项下拉，输入区更简洁；分项仍通过「分项」按钮与大项行内入口添加\n【修复】\n- 清理归属下拉遗留样式与同步逻辑，避免空控件残留",
   "downloads": {
     "mirrors": [
       "https://ghfast.top/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",
