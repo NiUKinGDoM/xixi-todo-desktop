@@ -357,12 +357,12 @@ run_tests.bat
 
 | 测试 | 覆盖 | 数量 |
 |---|---|---|
-| `tests/smoke.js`（Chrome headless 注入） | 增删改查、快速语法、筛选排序、统计、重复周期、设置页、拖拽排序（真实事件）、动画与脏数据容错 | 151 项 |
+| `tests/smoke.js`（Chrome headless 注入） | 增删改查、快速语法、筛选排序、统计、重复周期、设置页、拖拽排序（真实事件）、动画与脏数据容错 | 165 项 |
 | `test_window.py`（无需 GUI） | 模式切换、位置快照、置顶、状态落盘、屏幕边界、收起/展开、自启动注册表守卫 | 66 项 |
 | `test_features.py`（无需 GUI） | 文件存储、备份导出/导入、提醒判定与宽限期、更新日期键 | 43 项 |
 | `test_integration.py`（真实 WebView2） | Store 读写、损坏数据容错、JS↔Python 桥接、启动加载、交互后落盘 | 9 项（含 1 项桥接就绪检查） |
 
-合计 **269 项**。集成测试退出码：`0` 全过 / `1` 功能失败 / `2` 环境未就绪（WebView2 与 pywebview 不兼容，JS 未注入，桥接断言未执行，功能代码未经此测试验证）。
+合计 **283 项**。集成测试退出码：`0` 全过 / `1` 功能失败 / `2` 环境未就绪（WebView2 与 pywebview 不兼容，JS 未注入，桥接断言未执行，功能代码未经此测试验证）。
 
 实测记录（2026-12-19）：本机 Edge WebView2 Runtime 159 下 JS 注入不工作（页面 HTML 返回 200，但 `js_api` / `load_todos` 零调用，连内联 `<script>` 都不执行）。已穷举验证：
 
@@ -381,7 +381,7 @@ run_tests.bat
 一个入口检查电脑版与手机版是否对齐，并扫已知坑位：
 
 ```bash
-python tests/parity_audit.py            # 静态巡检（76 项：模型/功能/WebDAV/回归；加 --tests 共 84 项）
+python tests/parity_audit.py            # 静态巡检（79 项：模型/功能/WebDAV/回归；加 --tests 附带跑对照测试）
 python tests/parity_audit.py --tests    # 附带跑 8 套现有对照测试（推荐）
 python tests/parity_audit.py --json     # 机器可读输出，便于 CI
 ```
@@ -430,7 +430,7 @@ todo-glass/
 │   ├── preview.png        完整视图预览
 │   └── preview-settings.png 设置页预览
 ├── tests/
-│   ├── smoke.js           前端冒烟测试用例（151 项）
+│   ├── smoke.js           前端冒烟测试用例（165 项）
 │   ├── make-test.js       生成注入测试副本
 │   ├── gui_audit.py       真实窗口交互一条龙巡检
 │   ├── gui_perf.py        列表渲染性能基线
