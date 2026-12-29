@@ -8,7 +8,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 
 | 平台 | 当前版本 | 下载资产 | 说明 |
 |---|---|---|---|
-| **电脑版（Windows）** | **v1.8.4** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
+| **电脑版（Windows）** | **v1.8.11** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
 
 > 版本清单见 [`version.json`](version.json)。详细更新说明见
 > [GitHub Releases](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases)。
@@ -203,6 +203,32 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 ---
 
 ## 更新日志
+
+### v1.8.11
+- **修复**：添加区「＋ 分项」按钮逻辑：输完总任务点它先建总任务，再弹分项窗直接给该总任务加子任务；「继续添加」可连续加多条分项
+- **修复**：分项按钮尺寸按 v1.8.3 选项行对齐（不再撑满整行）；分项行只显示标题
+- **新增**：大项行内「+分项」按钮直接弹添加分项弹窗，只填内容，其余跟随大项
+- **优化**：样式整体回到 v1.8.3，功能全部保留
+
+### v1.8.10
+- **新增**：添加区「＋ 分项」按钮与添加分项弹窗；分项继承大项字段
+
+### v1.8.9
+- **修复**：卡片视图按钮点击全部失效（点击处理函数作用域错误）
+
+### v1.8.8
+- **新增**：添加待办可直接选「归属大项」建立分项；分项只填内容
+- **修复**：分项清除按钮恢复方框小圆角
+
+### v1.8.7
+- **新增**：大项行内「+分项」按钮
+
+### v1.8.6
+- **新增**：快速语法 `#分类`
+- **修复**：内置更新日志补全
+
+### v1.8.5
+- **修复**：2K@150% 高分屏窗口坐标；大项回车默认创建分项；完成圆钮动画
 
 ### v1.8.4
 - **新增**：小窗顶栏整条改为悬浮椭圆胶囊横条（标题、计数与四个按钮都收进胶囊）；小窗分类标题改为椭圆胶囊横条，去掉生硬通栏长方形底色
