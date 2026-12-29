@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.6.1",
-  "version": "1.0.6.1",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.1/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.1/xixi-todo-android.apk",
-  "notes": "【新增】\n- 添加待办弹窗底部新增与「保存」同高的「＋ 添加分项」按钮：总任务输完点它先建总任务，再直接切到该总任务的「添加分项」模式，点「继续添加」可连续加多条分项（时间/优先级/分类/重复继承大项）\n【修复】\n- 手机版全部震动适配：补上悬浮添加钮、弹窗空白关闭、撤销按钮等，统一受「震动反馈」开关控制\n- 撤销弹窗重做为与底栏同源的真胶囊玻璃：进度条只在左侧文案下方、不经过撤销按钮；放大撤销按钮，贴近添加按钮并齐平\n- 分项行只显示任务标题，不再显示继承自大项的优先级、日期、重复与备注\n【优化】\n- 悬浮添加钮上移，与底栏留出呼吸空间；弹窗打开时自动隐藏，避免从玻璃弹窗边缘透出",
+  "tag": "v1.0.6.2",
+  "version": "1.0.6.2",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.2/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.2/xixi-todo-android.apk",
+  "notes": "【修复】\n- 添加待办弹窗「＋ 添加分项」逻辑修正：总任务输完点它先建总任务，再直接切到该总任务的「添加分项」模式，清空内容框并预选归属\n- 分项支持连续添加多条：保存后弹窗保持打开、自动清空内容，按钮改为「继续添加」，点「完成」才关闭\n- 电脑版同步修正：输入区「＋ 分项」先建总任务再弹分项窗，分项弹窗「继续添加」可连续加多条\n【优化】\n- 手机版所有点击与滑动统一震动反馈，补上悬浮添加钮与弹窗空白关闭\n【新增】\n- 大项行内「+分项」按钮直接弹添加分项弹窗",
   "published": "2026-12-30T01:00:00",
-  "versionCode": 67,
+  "versionCode": 68,
   "date": "2026-12-30"
 }
