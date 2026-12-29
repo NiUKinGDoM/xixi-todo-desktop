@@ -410,6 +410,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M4 12h16M4 17.5h10"/><circle cx="18" cy="17.5" r="2.5"/></svg>
               <select id="inputCategory" aria-label="分类"></select>
             </label>
+            <button type="button" class="ghost-btn sub-add-btn" id="subAddBtn" title="添加分项">＋ 分项</button>
             <label class="category-field parent-field" id="parentField" title="作为分项归属到某个大项">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6v6a3 3 0 003 3h10"/><path d="M14 12l3 3-3 3"/></svg>
               <select id="inputParent" aria-label="归属大项"></select>
@@ -567,6 +568,32 @@
 </div>
 
 <!-- ===== 通用输入 / 确认弹窗（WebView2 不支持 window.prompt，故自绘） ===== -->
+<div class="modal-mask" id="subMask" hidden>
+  <div class="modal glass-panel sub-modal" role="dialog" aria-modal="true" aria-label="添加分项">
+    <div class="modal-head">
+      <h3>添加分项</h3>
+      <button class="icon-btn" id="subClose" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <label class="field">
+        <span class="field-label">归属大项</span>
+        <select id="subParent" class="plain-input"></select>
+      </label>
+      <p class="sub-inherit">时间、优先级、分类跟随大项，只需填分项内容</p>
+      <label class="field">
+        <span class="field-label">分项内容</span>
+        <input id="subText" class="title-input" type="text" maxlength="160" placeholder="要做什么" spellcheck="false">
+      </label>
+    </div>
+    <div class="modal-foot">
+      <button class="ghost-btn" id="subCancel">取消</button>
+      <button class="primary-btn" id="subSave">保存</button>
+    </div>
+  </div>
+</div>
+
 <div class="dlg-mask" id="dlgMask" hidden>
   <div class="dlg" role="dialog" aria-modal="true">
     <p class="dlg-title" id="dlgTitle">标题</p>

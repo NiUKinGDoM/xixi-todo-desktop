@@ -153,11 +153,11 @@
     });
 
     /* ---- 勾选完成 ---- */
-    t('完成勾选按钮为圆形', function () {
+    t('完成勾选按钮为方框小圆角（v1.8.3 样式）', function () {
       var c = document.querySelector('.check');
       if (!c) return '没有勾选按钮';
-      return getComputedStyle(c).borderRadius === '50%' ? true
-        : 'border-radius=' + getComputedStyle(c).borderRadius;
+      var r = getComputedStyle(c).borderRadius;
+      return r !== '50%' && /px$/.test(r) ? true : 'border-radius=' + r;
     });
     t('勾选完成切换', function () {
       var id = A.todos[0].id;
@@ -1147,8 +1147,44 @@
         }, 80);
       }, 80);
     }, 120);
+    try {
+      var A = window.__todoApp;
+      var snap = A.todos.slice();
+      var inp = document.getElementById('inputParent');
+      t('添加区有「＋ 添加分项」下拉与按钮', function () {
+        return inp && inp.options[0] && inp.options[0].text === '＋ 添加分项' &&
+          document.getElementById('subAddBtn') ? true : '缺少分项入口';
+      });
+      A.todos = [{ id: 'pTest', title: '大项测试', priority: 'high', due: '2026-12-30',
+        time: '', repeat: 'none', note: '', done: false, createdAt: Date.now(), category: '收集箱' }];
+      A.render();
+      var subBtn = document.querySelector('.sub-btn');
+      if (subBtn) subBtn.click();
+      t('事项后分项按钮直接弹出添加分项弹窗并预选大项', function () {
+        var m = document.getElementById('subMask');
+        return m && !m.hidden && document.getElementById('subParent').value === 'pTest'
+          ? true : '弹窗未打开或预选不对';
+      });
+      document.getElementById('subText').value = '分项A';
+      document.getElementById('subSave').click();
+      var sub = A.todos.filter(function (x) { return x.parentId === 'pTest'; })[0];
+      t('分项弹窗保存并继承大项字段', function () {
+        return sub && sub.title === '分项A' && sub.priority === 'high' &&
+          sub.due === '2026-12-30' && sub.category === '收集箱' ? true : JSON.stringify(sub);
+      });
+      A.render();
+      var subRow = document.querySelector('.todo-item.is-subtask');
+      t('分项行不显示优先级或日期标签', function () {
+        return subRow && subRow.querySelectorAll('.tag').length === 0 ? true : '分项行仍显示标签';
+      });
+      document.getElementById('subAddBtn').click();
+      t('输入区＋分项按钮弹出添加分项弹窗', function () {
+        return !document.getElementById('subMask').hidden ? true : '未弹出';
+      });
+      document.getElementById('subCancel').click();
+      A.todos = snap;
+      A.render();
+    } catch (e) { R.push("ERR 分项检查 :: " + e.message); }
   }
-
-
   setTimeout(run, 1400);
 })();

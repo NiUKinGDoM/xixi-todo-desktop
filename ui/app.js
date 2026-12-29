@@ -207,6 +207,13 @@
     inputCategory: $('inputCategory'),
     inputParent: $('inputParent'),
     parentField: $('parentField'),
+    subAddBtn: $('subAddBtn'),
+    subMask: $('subMask'),
+    subClose: $('subClose'),
+    subCancel: $('subCancel'),
+    subSave: $('subSave'),
+    subParent: $('subParent'),
+    subText: $('subText'),
     editCategory: $('editCategory'),
     categoryField: $('categoryField'),
     editCategoryField: $('editCategoryField'),
@@ -1220,40 +1227,43 @@
       main.appendChild(note);
     }
 
-    var meta = document.createElement('div');
-    meta.className = 'todo-meta';
-
-    var pt = document.createElement('span');
-    pt.className = 'tag tag-' + (t.priority || 'medium');
-    // 迷你卡片窄，只显示「高/中/低」；完整模式补上「优先级」
-    pt.innerHTML = '<span>' + PRIO_TEXT[t.priority || 'medium'] + '</span>' +
-                   '<span class="prio-full">优先级</span>';
-    meta.appendChild(pt);
-
-    if (t.due) {
-      var diff = daysUntil(t.due);
-      var dt = tag('tag tag-date' + (diff === 0 ? ' is-today' : '') + (isOverdue(t) ? ' tag-overdue' : ''),
-        formatDue(t.due) + (t.time ? ' ' + t.time : ''));
-      meta.appendChild(dt);
-    } else if (t.time) {
-      meta.appendChild(tag('tag tag-date', t.time));
-    }
-
-    if (t.repeat && t.repeat !== 'none') {
-      var rt = tag('tag tag-repeat', '↻ ' + REPEAT_TEXT[t.repeat]);
-      meta.appendChild(rt);
-    }
-
-    // 大项显示分项进度「↳ 2/3」，点主体即可选中并回车追加分项
+    // ★分项只显示任务标题：时间、优先级、重复等继承自大项，不在分项行重复展示
     if (!t.parentId) {
-      var kids = todos.filter(function (x) { return x.parentId === t.id; });
-      if (kids.length) {
-        var doneKids = kids.filter(function (x) { return x.done; }).length;
-        meta.appendChild(tag('tag tag-subtask-count', '↳ ' + doneKids + '/' + kids.length));
-      }
-    }
+      var meta = document.createElement('div');
+      meta.className = 'todo-meta';
 
-    main.appendChild(meta);
+      var pt = document.createElement('span');
+      pt.className = 'tag tag-' + (t.priority || 'medium');
+      // 迷你卡片窄，只显示「高/中/低」；完整模式补上「优先级」
+      pt.innerHTML = '<span>' + PRIO_TEXT[t.priority || 'medium'] + '</span>' +
+                     '<span class="prio-full">优先级</span>';
+      meta.appendChild(pt);
+
+      if (t.due) {
+        var diff = daysUntil(t.due);
+        var dt = tag('tag tag-date' + (diff === 0 ? ' is-today' : '') + (isOverdue(t) ? ' tag-overdue' : ''),
+          formatDue(t.due) + (t.time ? ' ' + t.time : ''));
+        meta.appendChild(dt);
+      } else if (t.time) {
+        meta.appendChild(tag('tag tag-date', t.time));
+      }
+
+      if (t.repeat && t.repeat !== 'none') {
+        var rt = tag('tag tag-repeat', '↻ ' + REPEAT_TEXT[t.repeat]);
+        meta.appendChild(rt);
+      }
+
+      // 大项显示分项进度「↳ 2/3」，点主体即可选中并回车追加分项
+      if (!t.parentId) {
+        var kids = todos.filter(function (x) { return x.parentId === t.id; });
+        if (kids.length) {
+          var doneKids = kids.filter(function (x) { return x.done; }).length;
+          meta.appendChild(tag('tag tag-subtask-count', '↳ ' + doneKids + '/' + kids.length));
+        }
+      }
+
+      main.appendChild(meta);
+    }
 
     // 操作
     var acts = document.createElement('div');
@@ -1325,10 +1335,8 @@
     }
     if (e.target.closest('.sub-btn')) {
       e.stopPropagation();
-      activeParentId = id;
-      syncParentHint();
-      render();
-      if (el.inputText) el.inputText.focus();
+      // ★事项后的分项按钮：直接弹出添加分项弹窗（归属大项预选当前行）
+      openSubtaskDialog(id);
       return true;
     }
     if (e.target.closest('.pin-btn')) { e.stopPropagation(); togglePin(id); return true; }
@@ -1504,11 +1512,60 @@
     return (el.inputCategory && el.inputCategory.value) || (CATEGORIES[0] || DEFAULT_CATEGORIES[0]).name;
   }
 
+  /* ---------- 添加分项弹窗 ----------
+     ★输入区的「＋ 分项」按钮、大项行内的「+分项」按钮，都直接打开此弹窗。
+       分项只填内容：时间 / 优先级 / 分类 / 重复全部继承大项。 */
+  function openSubtaskDialog(parentId) {
+    var opts = todos.filter(function (t) { return !t.done && !t.parentId; });
+    if (!opts.length) { toast('先添加一条大项，再给它加分项'); return; }
+    el.subParent.innerHTML = opts.map(function (t) {
+      return '<option value="' + escHtml(t.id) + '">' + escHtml(t.title.slice(0, 18)) + '</option>';
+    }).join('');
+    el.subParent.value = (parentId && opts.some(function (t) { return t.id === parentId; }))
+      ? parentId : opts[0].id;
+    el.subText.value = '';
+    el.subMask.hidden = false;
+    document.body.classList.add('modal-open');
+    setTimeout(function () { el.subText.focus(); }, 50);
+  }
+
+  function closeSubtaskDialog() {
+    if (!el.subMask || el.subMask.hidden) return;
+    el.subMask.hidden = true;
+    document.body.classList.remove('modal-open');
+  }
+
+  function commitSubtaskDialog() {
+    var raw = el.subText.value.trim();
+    if (!raw) { toast('内容不能为空'); el.subText.focus(); return; }
+    var p = findTodo(el.subParent.value);
+    if (!p) { toast('请选择大项'); return; }
+    var q = parseQuickInput(raw);
+    var task = {
+      id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      title: q.title || raw,
+      priority: p.priority || 'medium',
+      due: p.due || '',
+      time: p.time || '',
+      repeat: p.repeat || 'none',
+      note: '',
+      category: p.category || '',
+      parentId: p.id,
+      done: false,
+      createdAt: Date.now()
+    };
+    todos.unshift(task);
+    save();
+    closeSubtaskDialog();
+    render();
+    toast('已添加分项');
+  }
+
   /** 选中大项后给输入框显示「正在为 xxx 添加分项」提示，Esc 可取消 */
   /** 同步「归属大项」下拉：添加待办时可直接选分项归属（普通视图 / 卡片视图共用） */
   function syncParentSelect() {
     if (!el.inputParent) return;
-    var html = '<option value="">独立待办</option>';
+    var html = '<option value="">＋ 添加分项</option>';
     todos.forEach(function (t) {
       if (t.parentId || t.done) return;
       var label = t.title.length > 12 ? t.title.slice(0, 12) + '…' : t.title;
@@ -2204,6 +2261,13 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.8.10', d: '2026-12-30', items: [
+      '【优化】整体样式回到 v1.8.3，功能全部保留',
+      '【新增】添加区「＋ 分项」按钮，添加待办时即可直接弹窗加分项',
+      '【新增】大项行内「+分项」按钮点击后直接弹添加分项弹窗，只填内容，其余跟随大项',
+      '【修复】分项行不再显示优先级、日期、重复等继承信息，只显示任务标题',
+      '【修复】卡片视图按钮失效与 +分项 按钮点击（v1.8.9 已修）'
+    ]},
     { v: 'v1.8.9', d: '2026-12-30', items: [
       '修复：卡片视图按钮点击全部失效（点击处理函数作用域错误导致 ReferenceError）',
       '修复：添加待办/分项后列表与归属下拉同步刷新',
@@ -2691,6 +2755,14 @@
       if (el.inputText) el.inputText.focus();
     });
   }
+  if (el.subAddBtn) el.subAddBtn.addEventListener('click', function () { openSubtaskDialog(''); });
+  if (el.subClose) el.subClose.addEventListener('click', closeSubtaskDialog);
+  if (el.subCancel) el.subCancel.addEventListener('click', closeSubtaskDialog);
+  if (el.subSave) el.subSave.addEventListener('click', commitSubtaskDialog);
+  if (el.subText) el.subText.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); commitSubtaskDialog(); }
+  });
+  if (el.subMask) bindMaskTap(el.subMask, closeSubtaskDialog);
 
   el.inputText.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); addTodo(); }
@@ -2780,6 +2852,11 @@
   }
 
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && el.subMask && !el.subMask.hidden) {
+      e.preventDefault();
+      closeSubtaskDialog();
+      return;
+    }
     if (e.key === 'Escape' && activeParentId
         && el.modalMask.hidden && el.settingsPanel.hidden
         && (el.dlgMask ? el.dlgMask.hidden : true)
