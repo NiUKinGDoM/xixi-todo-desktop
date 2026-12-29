@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.5.7",
-  "version": "1.0.5.7",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.7/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.7/xixi-todo-android.apk",
-  "notes": "【修复】\n- 卡片视图底栏失效：DampedDragAnimation 的手势 key 从 Unit 改为实例本身，切换 4 格→3 格时手势重新绑定；回调读格宽/状态走 rememberUpdatedState，切换视图后同步胶囊位置\n- 底栏滑动震动失效：SafeTap.appContext 从未注入，导致 SafeTap.tap(null) 静默不震、异常兜底提示也弹不出来；现于 MainActivity 注入全局 Context，底栏直接传 LocalView，长按生效与每跨过一格均触发轻触觉反馈（受设置页「震动反馈」开关控制）\n- 拖动高亮与震动点滞后：改用手指实时目标格计算，不再读滞后的 targetValue\n【优化】\n- 底栏视觉定型为 v1.0.5.5 认可的液态玻璃样式，卡片视图与普通视图共用同一底栏；开关点击滑移与拖动拉伸保持",
-  "published": "2026-12-28T21:16:00",
-  "versionCode": 62,
-  "date": "2026-12-28"
+  "tag": "v1.0.5.9",
+  "version": "1.0.5.9",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.9/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.5.9/xixi-todo-android.apk",
+  "notes": "【新增】\n- 桌面长按 App 图标「新建待办」快捷方式，直接打开添加弹窗\n- 快速语法支持 #分类（如「写周报 #工作」）自动归类并去掉标签，与电脑端一致\n- 月历月视图标注公历与 2024–2033 年农历节日（除夕/春节/元宵/端午/中秋）\n【修复】\n- 自动更新检测不到新版本：raw 不通与 jsDelivr 缓存滞后时无可用源，补上 ghfast / gh-proxy 国内反代并优先读取\n- 更新日志补全 v1.0.5.8 与 v1.0.5.9 条目\n【优化】\n- 全站方框统一圆角：列表勾选与多选改为圆形玻璃勾选钮，顶栏按钮/日历格子/分段/多选操作条全部改圆形或胶囊圆角、优先级标签改胶囊",
+  "published": "2026-12-29T23:40:00",
+  "versionCode": 64,
+  "date": "2026-12-29"
 }

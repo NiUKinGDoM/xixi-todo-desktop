@@ -775,9 +775,14 @@
       var r = A.parseQuickInput('写方案 !高');
       return (r.priority === 'high' && r.title === '写方案') ? true : JSON.stringify(r);
     });
-    t('语法-不再解析分组', function () {
+    t('语法-解析分类标签', function () {
       var r = A.parseQuickInput('整理资料 #工作');
-      return (r.group === undefined && r.title.indexOf('#工作') >= 0)
+      return (r.group === undefined && r.category === '工作' && r.title === '整理资料')
+        ? true : JSON.stringify(r);
+    });
+    t('语法-未知标签保留在标题', function () {
+      var r = A.parseQuickInput('整理资料 #不存在分类');
+      return (r.category === '' && r.title.indexOf('#不存在分类') >= 0)
         ? true : JSON.stringify(r);
     });
     t('语法-解析明天', function () {

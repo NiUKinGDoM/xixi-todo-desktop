@@ -467,7 +467,24 @@
 
   function parseQuickInput(raw) {
     var text = ' ' + raw + ' ';
-    var out = { title: '', priority: '', due: '', time: '', repeat: '' };
+    var out = { title: '', priority: '', due: '', time: '', repeat: '', category: '' };
+
+    // 0) 快速语法分类 #工作（只认已知分类，长名字优先）
+    if (typeof CATEGORIES !== 'undefined' && CATEGORIES && CATEGORIES.length) {
+      var catNames = CATEGORIES.map(function (c) { return c.name; })
+        .filter(function (n) { return n && String(n).trim(); })
+        .map(function (n) { return String(n).trim(); })
+        .sort(function (a, b) { return b.length - a.length; });
+      for (var ci = 0; ci < catNames.length; ci++) {
+        var esc = catNames[ci].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        var catRe = new RegExp('\\s#' + esc + '(?=\\s|$)', 'g');
+        if (catRe.test(text)) {
+          out.category = catNames[ci];
+          text = text.replace(catRe, ' ');
+          break;
+        }
+      }
+    }
 
     // 1) 优先级
     text = text.replace(new RegExp('\\s!([高中低hml])' + BOUND, 'g'), function (_, k) {
@@ -1488,7 +1505,7 @@
       time: q.time || '',
       repeat: q.repeat || composeRepeat || 'none',
       note: '',
-      category: currentCategory(),
+      category: (q.category && winState.category_on) ? q.category : currentCategory(),
       parentId: parent ? parent.id : '',
       done: false,
       createdAt: Date.now()
@@ -1945,6 +1962,7 @@
       if (q.repeat !== composeRepeat) setComposeRepeat(q.repeat);
     }
     if (q.priority) bits.push('优先级' + PRIO_TEXT[q.priority]);
+    if (q.category) bits.push('分类' + q.category);
 
     if (!bits.length) { el.parseHint.hidden = true; return; }
     el.parseHint.textContent = bits.join(' · ');
@@ -2123,6 +2141,17 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.8.6', d: '2026-12-29', items: [
+      '新增：快速语法支持 #分类（如「写周报 #工作」），自动归类并去掉标签',
+      '优化：全站小方框统一圆角，按钮、标签、图标钮、分段、输入框全部改为胶囊圆角',
+      '修复：补全 v1.8.5 更新日志记录'
+    ]},
+    { v: 'v1.8.5', d: '2026-12-29', items: [
+      '新增：大项回车默认创建分项，Esc 取消归属，卡片视图只显示大项',
+      '新增：完成勾选改为圆形勾选钮，勾号描边动画与退场动画',
+      '修复：2K 屏幕 150% 缩放下窗口被放大 1.5 倍或跑出屏幕，统一逻辑/物理像素坐标与贴边收起',
+      '修复：冒烟测试读取样式表偶发失败，测试副本改为内联样式'
+    ]},
     { v: 'v1.8.4', d: '2026-12-28', items: [
       '新增：小窗顶栏整条改悬浮椭圆胶囊横条，标题、计数与按钮都收进胶囊；分类标题改椭圆胶囊，去掉通栏长方形底色',
       '优化：分类胶囊、计划分段与顶栏计数统一椭圆样式',
