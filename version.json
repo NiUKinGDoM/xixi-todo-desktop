@@ -1,7 +1,7 @@
 {
-  "version": "1.9.2",
+  "version": "1.9.3",
   "date": "2026-12-30",
-  "notes": "【优化】\n- 去掉添加区多余的归属大项下拉，输入区更简洁；分项仍通过「分项」按钮与大项行内入口添加\n【修复】\n- 清理归属下拉遗留样式与同步逻辑，避免空控件残留",
+  "notes": "【新增】\n- 卡片视图星标/计划周月年/已完成各页展开分项行，可直接勾选完成框\n- 已完成页新增「已完成分项」分组，父项仍在进行中时已完成分项也不遗漏\n【修复】\n- 修复卡片视图各页看不到分项、无法直接勾选分项完成框的问题\n【优化】\n- 分组列表统一按大项+分项顺序渲染，复用既有分项缩进样式",
   "downloads": {
     "mirrors": [
       "https://ghfast.top/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",

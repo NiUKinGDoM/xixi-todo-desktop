@@ -711,7 +711,19 @@
 
     var ul = document.createElement('ul');
     ul.className = 'cgroup-list';
-    items.forEach(function (task) { ul.appendChild(buildItem(task)); });
+    // 卡片视图各页统一展开分项：大项下方紧跟其分项行，可直接勾选完成框
+    if (items.some(function (t) { return t.parentId; })) {
+      items.forEach(function (task) { ul.appendChild(buildItem(task)); });
+    } else {
+      var byParent = {};
+      todos.forEach(function (x) {
+        if (x.parentId) (byParent[x.parentId] = byParent[x.parentId] || []).push(x);
+      });
+      items.forEach(function (task) {
+        ul.appendChild(buildItem(task));
+        (byParent[task.id] || []).forEach(function (k) { ul.appendChild(buildItem(k)); });
+      });
+    }
     li.appendChild(ul);
 
     if (moreAttr) {
@@ -861,7 +873,11 @@
           + (dayAll.length ? '<span class="cweek-date">' + dayAll.length + ' 项</span>' : '');
         var ul = document.createElement('ul');
         ul.className = 'cweek-list';
-        dayAll.slice(0, 3).forEach(function (x) { ul.appendChild(buildItem(x)); });
+        dayAll.filter(function (x) { return !x.parentId; }).slice(0, 3).forEach(function (x) {
+          ul.appendChild(buildItem(x));
+          todos.filter(function (k) { return k.parentId === x.id; })
+            .forEach(function (k) { ul.appendChild(buildItem(k)); });
+        });
         row.appendChild(ul);
         if (dayAll.length > 3) {
           var more = document.createElement('button');
@@ -971,6 +987,17 @@
     var c = cgroupNode('已完成', '#35c08a', done.length + ' 项', done, '', '', '');
     c.style.gridColumn = '1 / -1';
     grid.appendChild(c);
+    // 父项仍在进行中、但分项已完成的也要可见，避免完成页漏掉分项
+    var doneKids = todos.filter(function (t) {
+      if (!t.done || !t.parentId) return false;
+      var p = todos.find(function (x) { return x.id === t.parentId; });
+      return !p || !p.done;
+    });
+    if (doneKids.length) {
+      var kc = cgroupNode('已完成分项', '#35c08a', doneKids.length + ' 项', doneKids, '', '', '');
+      kc.style.gridColumn = '1 / -1';
+      grid.appendChild(kc);
+    }
     frag.appendChild(grid);
     if (!done.length) {
       frag.appendChild(cardBar('<div style="padding:14px 4px;color:var(--ink-3);font-size:12px">还没有已完成的事项</div>'));
@@ -2261,6 +2288,12 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.9.3', d: '2026-12-30', items: [
+      '【新增】卡片视图星标/计划周月年/已完成各页展开分项行，可直接勾选完成框',
+      '【新增】已完成页新增「已完成分项」分组，父项仍在进行中时已完成分项也不遗漏',
+      '【修复】修复卡片视图各页看不到分项、无法直接勾选分项完成框的问题',
+      '【优化】分组列表统一按大项+分项顺序渲染，复用既有分项缩进样式'
+    ]},
     { v: 'v1.9.2', d: '2026-12-30', items: [
       '【优化】去掉添加区多余的归属大项下拉，输入区更简洁；分项仍通过「分项」按钮与大项行内入口添加',
       '【修复】清理归属下拉遗留样式与同步逻辑，避免空控件残留'
