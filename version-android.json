@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.6.6",
-  "version": "1.0.6.6",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.6/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.6/xixi-todo-android.apk",
-  "notes": "【新增】\n- 完成待办时播放礼花喝彩动画（尊重系统减少动效设置）\n- 勾选完成加删除线划掉动画，不再瞬间生硬变化\n【修复】\n- 双击底栏按钮回到本按钮页面的最上层（重置分类筛选/计划周月年下钻并回顶），不再强制回默认栏\n- 去掉左右滑切页，消除与行内左滑删除/右滑完成的误触\n- 分项任务在星标/计划周月年/已完成/普通列表全部可见，修复分项勾选后完成框不刷新的问题\n【优化】\n- 分项行直接订阅全量待办状态，勾选与 ↳ 进度实时同步",
-  "published": "2026-12-30T12:50:00",
-  "versionCode": 72,
+  "tag": "v1.0.6.8",
+  "version": "1.0.6.8",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.8/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.8/xixi-todo-android.apk",
+  "notes": "【新增】\n- 设置页「提前提醒」「晨报时间」改成与全站一致的玻璃选项弹窗，替换原生 AlertDialog\n【修复】\n- 修复嵌套选项弹窗错位超出屏幕、关闭自动换边时添加钮跳回右侧的问题\n- 设置页图标颜色统一为靛蓝，状态色只保留在徽章上；5 处原生 Toast 改为应用内提示\n【优化】\n- 设置页选项弹窗与「重复」选择器同源，玻璃视觉与返回键层级一致",
+  "published": "2026-12-30T13:45:00",
+  "versionCode": 74,
   "date": "2026-12-30"
 }

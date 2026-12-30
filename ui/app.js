@@ -769,7 +769,7 @@
     var grid = document.createElement('li');
     grid.className = 'cgrid';
     grid.setAttribute('role', 'presentation');
-    // 卡片视图只列大项，分项在普通列表里缩进展示（大项带 ↳ 进度）
+    // 卡片视图各页也展开分项（大项带 ↳ 进度，分组列表紧跟分项行）
     var active = todos.filter(function (t) { return !t.done && !t.parentId; });
     var cats = CATEGORIES;
 
@@ -864,25 +864,25 @@
       for (var i = 0; i < 7; i++) {
         var d = new Date(mon2.getTime()); d.setDate(d.getDate() + i);
         var ds = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-        var dayAll = todos.filter(function (x) { return x.due === ds; });
+        var dayRoots = todos.filter(function (x) { return x.due === ds && !x.parentId; });
         var row = document.createElement('div');
         row.className = 'cweek-row' + (ds === t ? ' is-today' : '');
         row.setAttribute('style', '--cc:' + DAY_COLORS[i]);
         row.innerHTML = '<span class="cweek-day">' + WEEK_NAMES[i] + '</span>'
           + '<span class="cweek-date">' + d.getDate() + '日</span>'
-          + (dayAll.length ? '<span class="cweek-date">' + dayAll.length + ' 项</span>' : '');
+          + (dayRoots.length ? '<span class="cweek-date">' + dayRoots.length + ' 项</span>' : '');
         var ul = document.createElement('ul');
         ul.className = 'cweek-list';
-        dayAll.filter(function (x) { return !x.parentId; }).slice(0, 3).forEach(function (x) {
+        dayRoots.slice(0, 3).forEach(function (x) {
           ul.appendChild(buildItem(x));
           todos.filter(function (k) { return k.parentId === x.id; })
             .forEach(function (k) { ul.appendChild(buildItem(k)); });
         });
         row.appendChild(ul);
-        if (dayAll.length > 3) {
+        if (dayRoots.length > 3) {
           var more = document.createElement('button');
           more.type = 'button'; more.className = 'cweek-add'; more.textContent = '›';
-          more.title = '还有 ' + (dayAll.length - 3) + ' 项';
+          more.title = '还有 ' + (dayRoots.length - 3) + ' 项';
           more.setAttribute('data-cday', ds);
           row.appendChild(more);
         }
@@ -2288,6 +2288,11 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.9.4', d: '2026-12-30', items: [
+      '【新增】卡片视图分组列表增加行间距与分项独立缩进小卡，展开分项后不再拥挤',
+      '【修复】修复卡片视图每行任务挤在一起的问题；周视图「N 项 / 还有 N 项」改按大项计数',
+      '【优化】卡片分组与周视图统一使用 flex 行间距，分项行带淡靛蓝底与缩进竖线'
+    ]},
     { v: 'v1.9.3', d: '2026-12-30', items: [
       '【新增】卡片视图星标/计划周月年/已完成各页展开分项行，可直接勾选完成框',
       '【新增】已完成页新增「已完成分项」分组，父项仍在进行中时已完成分项也不遗漏',

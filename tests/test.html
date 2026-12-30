@@ -2944,16 +2944,26 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
   line-height: 1;
   cursor: pointer;
 }
-.cgroup-list { list-style: none; margin: 0; padding: 2px 0; }
+.cgroup-list { list-style: none; margin: 0; padding: 3px 0 4px; display: flex; flex-direction: column; gap: 5px; }
 .cgroup-list .todo-item {
   margin: 0;
   border-radius: 0;
   background: transparent;
   border: 0;
   box-shadow: none;
-  padding: 8px 10px;
+  padding: 10px 12px;
 }
 .cgroup-list .todo-item + .todo-item { border-top: 1px solid rgba(23, 27, 46, 0.07); }
+/* 卡片视图的分项：缩进小块 + 独立留白，不跟大项挤成一排 */
+.cgroup-list .todo-item.is-subtask {
+  margin: 0 0 0 28px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border-top: 0;
+  background: rgba(75, 123, 255, 0.06);
+  box-shadow: inset 2px 0 0 rgba(75, 123, 255, 0.45);
+}
+.cgroup-list .todo-item.is-subtask + .todo-item { border-top: 0; }
 .cgroup-list .drag-handle { display: none; }
 .cgroup-more {
   width: 100%;
@@ -2998,9 +3008,16 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
 }
 .cweek-date { font-size: 11.5px; color: var(--ink-3); }
 .cweek-row.is-today .cweek-date { color: var(--accent); font-weight: 700; }
-.cweek-list { list-style: none; margin: 0; padding: 4px 0 0; flex: 1; min-width: 0; }
-.cweek-list .todo-item { padding: 5px 0; margin: 0; background: transparent; box-shadow: none; border: 0; }
+.cweek-list { list-style: none; margin: 0; padding: 4px 0 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cweek-list .todo-item { padding: 6px 0; margin: 0; background: transparent; box-shadow: none; border: 0; }
 .cweek-list .todo-item + .todo-item { border-top: 1px solid rgba(23, 27, 46, 0.06); }
+.cweek-list .todo-item.is-subtask {
+  margin-left: 16px;
+  padding: 4px 0 4px 8px;
+  border-top: 0;
+  box-shadow: inset 2px 0 0 rgba(75, 123, 255, 0.35);
+}
+.cweek-list .todo-item.is-subtask + .todo-item { border-top: 0; }
 .cweek-list .drag-handle { display: none; }
 .cweek-add {
   border: 0;
