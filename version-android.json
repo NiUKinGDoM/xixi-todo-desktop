@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.6.8",
-  "version": "1.0.6.8",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.8/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.8/xixi-todo-android.apk",
-  "notes": "【新增】\n- 设置页「提前提醒」「晨报时间」改成与全站一致的玻璃选项弹窗，替换原生 AlertDialog\n【修复】\n- 修复嵌套选项弹窗错位超出屏幕、关闭自动换边时添加钮跳回右侧的问题\n- 设置页图标颜色统一为靛蓝，状态色只保留在徽章上；5 处原生 Toast 改为应用内提示\n【优化】\n- 设置页选项弹窗与「重复」选择器同源，玻璃视觉与返回键层级一致",
-  "published": "2026-12-30T13:45:00",
-  "versionCode": 74,
+  "tag": "v1.0.6.10",
+  "version": "1.0.6.10",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.10/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.10/xixi-todo-android.apk",
+  "notes": "【新增】\n- 粒子消散沿用原 FadeOutParticle 运动，改为半透明语义色并区分方向：删除红粒子从右往左、完成绿粒子从左往右\n【修复】\n- 左滑删除先回弹归位再播粒子，修复粒子只显示零星几点的问题\n- 卡片视图勾选框由圆形改为与列表一致的 5dp 小圆角方形\n【优化】\n- 仅替换粒子着色与方向，消散节奏、补位与设置开关保持原样",
+  "published": "2026-12-30T15:35:00",
+  "versionCode": 76,
   "date": "2026-12-30"
 }
