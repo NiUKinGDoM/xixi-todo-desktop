@@ -45,8 +45,10 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 | 安装包 | `xixi-todo-setup.exe` | `xixi-todo-android.apk` |
 | 更新清单 | `version.json` | `version-android.json` |
 | 视觉 | 扁平化（纯色底、1px 分隔线） | Liquid 玻璃（真折射 + 手绘图标） |
+| 桌面形态 | Windows 桌面浮窗小卡片（默认 380×560）/ 完整视图 | Android 桌面小部件（经典清单默认 / 卡片玻璃 / 极简一行，设置里切换） |
 
-两端通过 WebDAV 共用 `todos.json` 与 `categories.json`，各自带独立时间戳，配置填一样即可互通。
+两端通过 WebDAV 共用 `todos.json` 与 `categories.json`，各自带独立时间戳，配置填一样即可互通；
+两端均已对齐 **20 秒轻量轮询**（只拉 meta，无变更不下载整表）与双端同时修改冲突保护。
 
 ## 电脑版安装
 
