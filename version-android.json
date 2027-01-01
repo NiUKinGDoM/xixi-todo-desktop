@@ -1,10 +1,10 @@
 {
-  "tag": "v1.0.6.10",
-  "version": "1.0.6.10",
-  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.10/xixi-todo-android.apk",
-  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.6.10/xixi-todo-android.apk",
-  "notes": "【新增】\n- 粒子消散沿用原 FadeOutParticle 运动，改为半透明语义色并区分方向：删除红粒子从右往左、完成绿粒子从左往右\n【修复】\n- 左滑删除先回弹归位再播粒子，修复粒子只显示零星几点的问题\n- 卡片视图勾选框由圆形改为与列表一致的 5dp 小圆角方形\n【优化】\n- 仅替换粒子着色与方向，消散节奏、补位与设置开关保持原样",
-  "published": "2026-12-30T15:35:00",
-  "versionCode": 76,
-  "date": "2026-12-30"
+  "tag": "v1.0.7.0",
+  "version": "1.0.7.0",
+  "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.7.0/xixi-todo-android.apk",
+  "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.7.0/xixi-todo-android.apk",
+  "notes": "【新增】\n- 桌面小部件：经典清单（默认）、卡片玻璃、极简一行三套样式，设置 → 外观可随时切换\n- 小部件点方框直接勾选完成（重复任务推进、大项联动分项）、点条目打开 App 定位该条、点「＋」快速新建\n- 小部件直读双端共用的 todos.json，与 WebDAV 同步联动，待办变化即时刷新\n【优化】\n- WebDAV 对齐电脑版节奏：20 秒轻量轮询只拉 meta、双端同时修改暂停覆盖并弹窗确认、严格 TLS 与统一同步基准",
+  "published": "2027-01-01T21:18:23",
+  "versionCode": 77,
+  "date": "2027-01-01"
 }
