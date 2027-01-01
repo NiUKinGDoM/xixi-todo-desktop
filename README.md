@@ -41,11 +41,11 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 |---|---|---|
 | 平台 | Windows | Android 7.0（API 24）+ |
 | 技术 | Python + WebView2 | Kotlin + Compose 原生 |
-| 版本 | 三段式（当前 `1.9.5`，每段 0–10） | 四段式（当前 `1.0.7.0`，每段 0–10，由 versionCode 进位） |
+| 版本 | 三段式（当前 `1.9.5`，每段 0–10） | 四段式（当前 `1.0.7.1`，每段 0–10，由 versionCode 进位） |
 | 安装包 | `xixi-todo-setup.exe` | `xixi-todo-android.apk` |
 | 更新清单 | `version.json` | `version-android.json` |
 | 视觉 | 扁平化（纯色底、1px 分隔线） | Liquid 玻璃（真折射 + 手绘图标） |
-| 桌面形态 | Windows 桌面浮窗小卡片（默认 380×560）/ 完整视图 | Android 桌面小部件（经典清单默认 / 卡片玻璃 / 极简一行，设置里切换） |
+| 桌面形态 | Windows 桌面浮窗小卡片（默认 380×560）/ 完整视图 | Android 桌面小部件（4×2，经典清单默认 / 卡片玻璃，设置里弹窗选择样式、分类与透明度） |
 
 两端通过 WebDAV 共用 `todos.json` 与 `categories.json`，各自带独立时间戳，配置填一样即可互通；
 两端均已对齐 **20 秒轻量轮询**（只拉 meta，无变更不下载整表）与双端同时修改冲突保护。
