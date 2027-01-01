@@ -1,19 +1,20 @@
 {
-  "version": "1.9.4",
-  "date": "2026-12-30",
-  "notes": "【新增】\n- 卡片视图分组列表增加行间距与分项独立缩进小卡，展开分项后不再拥挤\n【修复】\n- 修复卡片视图每行任务挤在一起的问题；周视图「N 项 / 还有 N 项」改按大项计数\n【优化】\n- 卡片分组与周视图统一使用 flex 行间距，分项行带淡靛蓝底与缩进竖线",
+  "version": "1.9.5",
+  "date": "2027-01-01",
+  "notes": "【新增】\n- 删除后 5 秒撤销条，原位置恢复单条与批量删除（含分项）\n- 任务行右键菜单：置顶 / 改优先级 / 设提醒时间 / 复制标题 / 删除\n- 全部完成时显示庆祝画面、今日完成数与轻量礼花\n- 依赖锁版本 requirements.txt 与 GitHub Actions CI\n【修复】\n- 更新下载链接全部指向 xixi-todo-desktop（此前误指向旧仓库 xixi-todo）\n- 更新下载与 WebDAV 启用严格证书链与域名校验，更新包加 SHA-256 校验\n- 双端同时修改时暂停自动覆盖并提示选择保留哪边，避免静默丢数据\n- 20 秒轮询改只拉 meta；多屏不同缩放按各屏 DPI 换算坐标；安装包检查 WebView2；拖拽阴影恢复\n【优化】\n- 勾选完成先 260ms 划掉标题再淡出补位；拖拽放大阴影与落点轻弹吸附反馈",
   "downloads": {
     "mirrors": [
-      "https://ghfast.top/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",
-      "https://gh-proxy.com/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",
-      "https://ghproxy.net/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",
-      "https://github.moeyy.xyz/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",
-      "https://gh.llkk.cc/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",
-      "https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe"
+      "https://ghfast.top/https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe",
+      "https://gh-proxy.com/https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe",
+      "https://ghproxy.net/https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe",
+      "https://github.moeyy.xyz/https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe",
+      "https://gh.llkk.cc/https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe",
+      "https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe"
     ],
-    "setup": "https://ghfast.top/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",
-    "ghfast": "https://ghfast.top/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",
-    "ghproxy": "https://gh-proxy.com/https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe",
-    "github": "https://github.com/NiUKinGDoM/xixi-todo/releases/latest/download/xixi-todo-setup.exe"
-  }
+    "setup": "https://ghfast.top/https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe",
+    "ghfast": "https://ghfast.top/https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe",
+    "ghproxy": "https://gh-proxy.com/https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe",
+    "github": "https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe"
+  },
+  "sha256": "5684689b367344cd4024b5b219058700fbf298a60914f0811f625ca974e4c900"
 }

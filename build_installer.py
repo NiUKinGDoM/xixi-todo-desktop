@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -91,6 +92,34 @@ Name: "{{autodesktop}}\{app_name}"; Filename: "{{app}}\xixi-todo.exe"; Comment: 
 [Registry]
 ; 和应用内「开机自启动」开关是同一个值，谁都能关掉对方
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "XiXiTodo"; ValueData: {q3}{{app}}\xixi-todo.exe{q3}; Flags: uninsdeletevalue; Tasks: autostart
+
+[Code]
+// 安装前检查 Edge WebView2 Evergreen Runtime，缺了会弹提示并打开官方下载页
+function HasWebView2(): Boolean;
+var
+  V: string;
+begin
+  Result := False;
+  if RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}}', 'pv', V) and (V <> '') then
+    Result := True;
+  if not Result then
+    if RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}}', 'pv', V) and (V <> '') then
+      Result := True;
+  if not Result then
+    if RegQueryStringValue(HKCU, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}}', 'pv', V) and (V <> '') then
+      Result := True;
+end;
+
+procedure InitializeWizard();
+var
+  DummyInt: Integer;
+begin
+  if not HasWebView2() then
+  begin
+    MsgBox('未检测到 Microsoft Edge WebView2 运行时，安装后应用可能无法启动。'#13#10'点确定将打开微软官方下载页。', mbInformation, MB_OK);
+    ShellExec('open', 'https://edge.microsoft.com/edgewebview2/download', '', '', SW_SHOW, ewNoWait, DummyInt);
+  end;
+end;
 
 [Run]
 Filename: "{{app}}\xixi-todo.exe"; Description: "打开 {app_name}"; Flags: nowait postinstall skipifsilent
@@ -171,6 +200,15 @@ def main() -> int:
     out = DIST / f"{SETUP_BASENAME}.exe"
     if out.exists():
         size_mb = out.stat().st_size / 1024 / 1024
+        # 把本次安装包 SHA-256 写进 version.json，供应用内更新下载后校验
+        digest = hashlib.sha256(out.read_bytes()).hexdigest()
+        manifest = json.loads(VERSION_JSON.read_text(encoding="utf-8"))
+        if manifest.get("version") == version:
+            manifest["sha256"] = digest
+            VERSION_JSON.write_text(
+                json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            print(f"安装包 SHA-256: {digest}")
         print(f"\n完成：{out}  ({size_mb:.1f} MB)")
         return 0
     print("未找到安装包产物")

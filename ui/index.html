@@ -88,7 +88,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
       </button>
       <h2>设置</h2>
-      <span class="set-ver" id="appVersion">v—</span>
+      <span class="set-ver" id="appVersion">v1.9.4</span>
     </div>
   </header>
 
@@ -134,7 +134,7 @@
       <div class="set-list">
         <div class="set-row">
           <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>
-          <span class="set-text"><b>卡片视图</b><small>开启后切换为卡片式首页与日历视图，底栏同步变更</small></span>
+          <span class="set-text"><b>卡片视图</b><small>开启后切换为卡片首页与日历视图</small></span>
           <button class="switch" id="setCardView" role="switch" aria-checked="false"><i></i></button>
         </div>
         <div class="set-row">
@@ -368,6 +368,12 @@
           <button class="chip" data-filter="overdue">逾期</button>
           <button class="chip" data-filter="done">完成</button>
         </div>
+        <!-- 小窗卡片视图的切页胶囊（侧栏在小窗下隐藏，这里提供星标/计划/已完成） -->
+        <div class="chips" id="cardChips" hidden>
+          <button class="chip is-active" data-cardtab="star">星标</button>
+          <button class="chip" data-cardtab="plan">计划</button>
+          <button class="chip" data-cardtab="done">已完成</button>
+        </div>
 
         <!-- 添加区 -->
         <div class="composer">
@@ -426,8 +432,8 @@
                 <path d="M42 66h36" opacity=".5"/>
               </svg>
             </div>
-            <p class="empty-title">这里空空如也</p>
-            <p class="empty-sub">在上方输入框写下第一条待办吧</p>
+            <p class="empty-title" id="emptyTitle">这里空空如也</p>
+            <p class="empty-sub" id="emptySub">在上方输入框写下第一条待办吧</p>
           </div>
         </div>
 
@@ -444,6 +450,29 @@
               <path d="M12 3.2l1.5 2.2 2.6-.6.6 2.6 2.2 1.5-1.2 2.4 1.2 2.4-2.2 1.5-.6 2.6-2.6-.6L12 20.8l-1.5-2.2-2.6.6-.6-2.6-2.2-1.5 1.2-2.4-1.2-2.4 2.2-1.5.6-2.6 2.6.6z"/>
             </svg>
           </button>
+        </div>
+
+        <!-- 删除撤销条（对齐手机版：5 秒内可恢复原位置与状态） -->
+        <div class="undo-bar" id="undoBar" hidden>
+          <span class="undo-text" id="undoText">已删除</span>
+          <button type="button" class="undo-btn" id="undoBtn">撤销</button>
+          <div class="undo-track"><i id="undoFill"></i></div>
+        </div>
+
+        <!-- 全部完成时的轻量礼花层（不拦截点击） -->
+        <canvas class="celebrate-canvas" id="celebrateCanvas" hidden></canvas>
+
+        <!-- 任务行右键菜单 -->
+        <div class="ctx-menu" id="ctxMenu" hidden>
+          <button type="button" data-ctx="pin" id="ctxPin">置顶</button>
+          <div class="ctx-sep"></div>
+          <button type="button" data-ctx="priority" data-priority="high">高优先级</button>
+          <button type="button" data-ctx="priority" data-priority="medium">中优先级</button>
+          <button type="button" data-ctx="priority" data-priority="low">低优先级</button>
+          <div class="ctx-sep"></div>
+          <button type="button" data-ctx="remind">设提醒时间…</button>
+          <button type="button" data-ctx="copy">复制标题</button>
+          <button type="button" data-ctx="delete" class="is-danger">删除</button>
         </div>
       </div>
     </div>

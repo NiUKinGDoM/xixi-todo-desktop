@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import ctypes
+import hashlib
 import json
 import ssl
 import time
@@ -159,10 +160,10 @@ def _request(cfg: SyncConfig, method: str, url: str, body: bytes | None = None,
     if headers:
         h.update(headers)
     req = urllib.request.Request(url, data=body, headers=h, method=method)
-    # http:// 是本地/测试服务器，不能传 ssl context（urllib 会拒绝）
+    # http:// 是本地/测试服务器，不能传 ssl context（urllib 会拒绝）；
+    # https:// 必须校验证书链与域名，否则 Basic 认证密码会被中间人截获
     if url.lower().startswith("https://"):
-        ctx = ssl._create_unverified_context()  # 国内代理证书链常不全，与更新下载保持一致
-        return urllib.request.urlopen(req, timeout=timeout, context=ctx)
+        return urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context())
     return urllib.request.urlopen(req, timeout=timeout)
 
 
@@ -272,6 +273,57 @@ def push_categories(cfg: SyncConfig, content: str, updated_at_ms: int) -> tuple[
 def pull_categories(cfg: SyncConfig) -> tuple[str | None, int, str]:
     """下载 categories.json + categories.meta.json。"""
     return _pull_file(cfg, CAT_FILE_NAME, CAT_META_NAME, "云端还没有分类文件")
+
+
+def content_hash(data_dir: Path, name: str) -> str:
+    """本地数据文件的内容哈希，用于判断上次同步后本地是否被改过。"""
+    p = data_dir / name
+    if not p.exists():
+        return ""
+    try:
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+    except Exception:
+        return ""
+
+
+def read_sync_base(data_dir: Path) -> tuple[int, str]:
+    """读取上次成功同步时的本地基准（时间戳 + 内容哈希），仅存本地不上传。"""
+    p = data_dir / "sync.base.json"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        return int(d.get("updatedAt", 0)), str(d.get("hash", ""))
+    except Exception:
+        return 0, ""
+
+
+def write_sync_base(data_dir: Path, updated_at_ms: int, digest: str) -> None:
+    try:
+        (data_dir / "sync.base.json").write_text(
+            json.dumps({"updatedAt": int(updated_at_ms), "hash": digest}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+
+def poll_meta(cfg: SyncConfig) -> tuple[int, int, str]:
+    """只拉两个 meta 文件做轻量轮询，无变更就不下载整份待办/分类。"""
+    if not cfg.ready:
+        return 0, 0, "同步配置不完整"
+    out = []
+    for meta_name in (META_NAME, CAT_META_NAME):
+        try:
+            with _request(cfg, "GET", _file_url(cfg, meta_name)) as r:
+                d = json.loads(r.read().decode("utf-8"))
+                out.append(int(d.get("updatedAt", 0)))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                out.append(0)
+            else:
+                return 0, 0, f"HTTP {e.code}"
+        except Exception as e:
+            return 0, 0, str(e) or "网络错误"
+    return out[0], out[1], "ok"
 
 
 def read_meta(data_dir: Path) -> int:

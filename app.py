@@ -8,9 +8,11 @@ xixiの待办清单 · Liquid Glass 桌面应用
 from __future__ import annotations
 
 import ctypes
+import ctypes.wintypes
 import json
 import os
 import re
+import hashlib
 import ssl
 import subprocess
 import sys
@@ -57,7 +59,7 @@ from tray import SW_HIDE, SW_SHOW, TrayIcon
 APP_NAME = "xixiの待办清单"
 APP_ID = "xixi-todo"
 OLD_APP_ID = "TodoGlass"          # 改名前的数据目录，用于自动迁移
-VERSION = "1.9.4"
+VERSION = "1.9.5"
 REPO = "NiUKinGDoM/xixi-todo-desktop"
 
 # 界面上显示的短名，用户可在菜单里改（小卡片标题 / 侧边栏 / 窗口标题共用）
@@ -416,13 +418,37 @@ def write_autostart(enabled: bool) -> bool:
         return is_autostart_enabled()
 
 
+def screen_dpi_scale(screen: Any) -> float:
+    """指定显示器自己的 DPI 比例（双屏不同缩放时不能用系统 DPI 去除物理坐标）。"""
+    if sys.platform != "win32":
+        return 1.0
+    try:
+        x = int(getattr(screen, "x", 0))
+        y = int(getattr(screen, "y", 0))
+        w = int(getattr(screen, "width", 0))
+        h = int(getattr(screen, "height", 0))
+        pt = ctypes.wintypes.POINT(x + w // 2, y + h // 2)
+        mon = ctypes.windll.user32.MonitorFromPoint(pt, 2)  # MONITOR_DEFAULTTONEAREST
+        dpi_x = ctypes.c_uint()
+        dpi_y = ctypes.c_uint()
+        # MDT_EFFECTIVE_DPI = 0
+        hr = ctypes.windll.shcore.GetDpiForMonitor(
+            mon, 0, ctypes.byref(dpi_x), ctypes.byref(dpi_y)
+        )
+        if hr == 0 and dpi_x.value > 0:
+            return dpi_x.value / 96.0
+    except Exception:
+        pass
+    return dpi_scale()
+
+
 def screen_work_area(screen: Any) -> tuple[int, int, int, int]:
     """屏幕工作区（扣除任务栏），统一为逻辑像素。
 
-    webview.screens / frame 给的是物理像素，必须除以 dpi_scale() 后再参与
-    窗口坐标计算，否则 150% 缩放下会被 pywebview 再放大一次。
+    webview.screens / frame 给的是物理像素，必须除以**该屏自己的** DPI 比例
+    后再参与窗口坐标计算；双屏不同缩放时用系统 DPI 会让副屏坐标整片偏移。
     """
-    scale = dpi_scale()
+    scale = screen_dpi_scale(screen)
     sx = round(int(getattr(screen, "x", 0)) / scale)
     sy = round(int(getattr(screen, "y", 0)) / scale)
     sw = round(int(getattr(screen, "width", 1920)) / scale)
@@ -575,8 +601,8 @@ def dpi_scale(hwnd: int = 0) -> float:
 
 
 def logical_screen(screen: Any) -> tuple[int, int, int, int]:
-    """把 pywebview screen 的物理矩形换算成逻辑像素 (x, y, w, h)。"""
-    scale = dpi_scale()
+    """把 pywebview screen 的物理矩形按该屏 DPI 换算成逻辑像素 (x, y, w, h)。"""
+    scale = screen_dpi_scale(screen)
     return (
         round(int(getattr(screen, "x", 0)) / scale),
         round(int(getattr(screen, "y", 0)) / scale),
@@ -1283,6 +1309,10 @@ class Api:
                     # 只有 meta 仍是本次推送时的值才写，避免覆盖更新的时间戳
                     if webdav_sync.read_meta(self.store.path.parent) == meta_before:
                         webdav_sync.write_meta(self.store.path.parent, now)
+                    webdav_sync.write_sync_base(
+                        self.store.path.parent, now,
+                        webdav_sync.content_hash(self.store.path.parent, webdav_sync.FILE_NAME),
+                    )
                 # 分类定义独立时间戳：按需推/拉，不让待办同步覆盖另一端更新的分类
                 cat_ok, cat_msg, cat_changed = self._sync_categories_once(cfg)
                 if cat_changed:
@@ -1378,6 +1408,29 @@ class Api:
             _log(f"webdav categories sync error: {exc}")
             return False, False
 
+    def sync_poll(self) -> str:
+        """轻量轮询：只拉两个 meta 文件，时间戳无变化就不下载整份待办/分类。
+
+        20 秒一次的自动检查原先每次都全量拉 4 个文件，挂着不动一小时要下几百次
+        完整待办列表；现在无变更只有两个几百字节的请求。
+        """
+        cfg = self._sync_cfg
+        if not cfg.ready:
+            return json.dumps({"ok": False, "msg": "同步配置不完整", "changed": False},
+                              ensure_ascii=False)
+        try:
+            todos_ts, cats_ts, msg = webdav_sync.poll_meta(cfg)
+        except Exception as exc:
+            return json.dumps({"ok": False, "msg": str(exc), "changed": False},
+                              ensure_ascii=False)
+        if msg != "ok":
+            return json.dumps({"ok": False, "msg": msg, "changed": False}, ensure_ascii=False)
+        data_dir = self.store.path.parent
+        if todos_ts == webdav_sync.read_meta(data_dir) and cats_ts == webdav_sync.read_cat_meta(data_dir):
+            return json.dumps({"ok": True, "msg": "已是最新", "changed": False, "poll": True},
+                              ensure_ascii=False)
+        return self.sync_pull("0")
+
     def sync_pull(self, force: str = "0") -> str:
         """从云端拉。
         · force=1（用户点「从云端下载」）：强制用云端覆盖本地，不再反推 ——
@@ -1417,6 +1470,22 @@ class Api:
                                    "catChanged": False, "count": 0, "backup": ""}, ensure_ascii=False)
 
             local_ts = webdav_sync.read_meta(self.store.path.parent)
+            data_dir = self.store.path.parent
+            # ★冲突保护：云端比上次同步新，且本地自上次同步后也被改过 → 双端同时修改。
+            #   不静默覆盖任何一边，返回 conflict 让用户在界面上选「保留本地」或「采用云端」。
+            if (not force_download and remote_ts and local_ts > 0 and remote_ts > local_ts):
+                _base_ts, base_hash = webdav_sync.read_sync_base(data_dir)
+                local_hash = webdav_sync.content_hash(data_dir, webdav_sync.FILE_NAME)
+                if base_hash and local_hash and local_hash != base_hash:
+                    backup = self._backup_before_overwrite()
+                    msg = ("检测到手机与电脑同时修改，已暂停自动覆盖，本地数据完整保留"
+                           + (f"（已备份：{Path(backup).name}）" if backup else ""))
+                    self._set_sync_state("conflict", msg)
+                    _log(f"webdav conflict: remote_ts={remote_ts} local_ts={local_ts}")
+                    return json.dumps({
+                        "ok": False, "conflict": True, "msg": msg, "changed": False,
+                        "catChanged": False, "count": len(items), "backup": backup,
+                    }, ensure_ascii=False)
             # ★两端时间戳一致 = 已经同步过了，不重复推待办；但分类定义有自己的时间戳，
             #   仍要同步一次（否则只改了分类时永远拉不到另一端的新分类）。
             if (not force_download and remote_ts and remote_ts == local_ts
@@ -1442,6 +1511,10 @@ class Api:
                     ok, push_msg = webdav_sync.push(cfg, payload, now)
                     if ok:
                         webdav_sync.write_meta(self.store.path.parent, now)
+                        webdav_sync.write_sync_base(
+                            self.store.path.parent, now,
+                            webdav_sync.content_hash(self.store.path.parent, webdav_sync.FILE_NAME),
+                        )
                     _, cat_changed = self._sync_cats_result(False)
                     self._set_sync_state("ok" if ok else "error",
                                          "本地更新，已推到云端" if ok else f"反推失败：{push_msg}")
@@ -1458,7 +1531,12 @@ class Api:
             backup = self._backup_before_overwrite()
             ok = self.store.save(items)
             if ok:
-                webdav_sync.write_meta(self.store.path.parent, remote_ts or int(time.time() * 1000))
+                ts = remote_ts or int(time.time() * 1000)
+                webdav_sync.write_meta(self.store.path.parent, ts)
+                webdav_sync.write_sync_base(
+                    self.store.path.parent, ts,
+                    webdav_sync.content_hash(self.store.path.parent, webdav_sync.FILE_NAME),
+                )
             _, cat_changed = self._sync_cats_result(force_download)
             result_msg = (f"已从云端同步 {len(items)} 条" if ok else "写入本地失败")
             if backup and ok:
@@ -1517,21 +1595,27 @@ class Api:
     UPDATE_MIN_BYTES = 5 * 1024 * 1024   # 小于这个数说明下到的是错误页
 
     def download_update(self, urls_json: str) -> str:
-        """开始后台下载安装包。urls_json 是候选地址数组（按优先级）。"""
+        """开始后台下载安装包。urls_json 可为地址数组，或 {urls, sha256}。"""
         if self._dl.get("state") == "downloading":
             return json.dumps({"ok": False, "error": "正在下载中"}, ensure_ascii=False)
         try:
-            urls = json.loads(urls_json) if isinstance(urls_json, str) else list(urls_json)
+            payload = json.loads(urls_json) if isinstance(urls_json, str) else urls_json
         except Exception:
             return json.dumps({"ok": False, "error": "参数错误"}, ensure_ascii=False)
-        urls = [str(u).strip() for u in urls if str(u or "").strip().lower().startswith("http")]
+        if isinstance(payload, dict):
+            raw_urls = payload.get("urls") or []
+            sha256 = str(payload.get("sha256") or "").strip().lower()
+        else:
+            raw_urls = list(payload or [])
+            sha256 = ""
+        urls = [str(u).strip() for u in raw_urls if str(u or "").strip().lower().startswith("http")]
         if not urls:
             return json.dumps({"ok": False, "error": "没有可用的下载地址"}, ensure_ascii=False)
 
         target = Path(tempfile.gettempdir()) / "xixi-todo-setup.exe"
         self._dl = {
             "state": "downloading", "received": 0, "total": 0,
-            "error": "", "path": "", "source": "",
+            "error": "", "path": "", "source": "", "sha256": sha256,
         }
         t = threading.Thread(target=self._download_worker, args=(urls, target), daemon=True)
         t.start()
@@ -1581,9 +1665,9 @@ class Api:
         return ordered
 
     def _download_worker(self, urls: list[str], target: Path) -> None:
+        # 严格校验证书链与域名，防止反代/镜像被中间人替换成恶意安装包
         ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
+        expected_sha = str(self._dl.get("sha256") or "").strip().lower()
         if self._dl.get("state") != "downloading":
             return
         urls = self._pick_fastest(urls, ctx)
@@ -1618,6 +1702,15 @@ class Api:
                 if size < self.UPDATE_MIN_BYTES:
                     tmp.unlink(missing_ok=True)
                     raise IOError(f"文件不完整（{size} 字节）")
+                if expected_sha:
+                    h = hashlib.sha256()
+                    with tmp.open("rb") as f:
+                        for block in iter(lambda: f.read(1024 * 1024), b""):
+                            h.update(block)
+                    actual = h.hexdigest()
+                    if actual != expected_sha:
+                        tmp.unlink(missing_ok=True)
+                        raise IOError("安装包 SHA-256 校验失败，已丢弃，请勿安装")
                 tmp.replace(target)
                 self._dl.update(state="done", path=str(target), received=size, total=size or received)
                 _log(f"update downloaded: {target} ({size} bytes)")

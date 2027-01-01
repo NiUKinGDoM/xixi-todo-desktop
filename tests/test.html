@@ -681,13 +681,22 @@ body {
 /* 已完成：不再整体压暗整行（父级 opacity 会把删除线一起变淡，看着像没划线），
    改成只降文字与元信息的对比度，钩子保持实心，划掉的那条线自己用深色 2px */
 .todo-item.is-done .todo-title {
-  /* 文字压淡、划线加深加粗：反差拉开，一眼能看出这条已经划掉了 */
-  color: rgba(23, 27, 46, 0.50);
-  text-decoration: line-through;
-  text-decoration-color: #131627;
-  text-decoration-thickness: 2px;
-  text-decoration-skip-ink: none;
+  /* 细柔删除线用伪元素从左向右画出（260ms），不压糊 12~14px 中文 */
+  color: rgba(23, 27, 46, 0.52);
+  position: relative;
 }
+.todo-item.is-done .todo-title::after {
+  content: "";
+  position: absolute;
+  left: 0; top: 52%;
+  width: 100%; height: 1.4px;
+  background: rgba(23, 27, 46, 0.48);
+  border-radius: 1px;
+  transform-origin: left center;
+  animation: strike-draw 0.26s var(--ease) forwards;
+  pointer-events: none;
+}
+@keyframes strike-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .todo-item.is-done .todo-meta { opacity: 0.58; }
 .todo-item.is-overdue { background: rgba(255, 90, 95, 0.14); }
 
@@ -1232,21 +1241,21 @@ body.mode-mini .mini-foot {
 
 .mini-gear {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   margin-left: 1px;
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ink-3);
   cursor: pointer;
   transition: background 0.16s var(--ease), color 0.16s var(--ease);
 }
-.mini-gear svg { width: 14px; height: 14px; }
-.mini-gear { color: rgba(23, 27, 46, 0.5); }
+.mini-gear svg { width: 16px; height: 16px; }
+.mini-gear { color: rgba(23, 27, 46, 0.68); }
 .mini-gear:hover { background: rgba(23, 27, 46, 0.1); color: var(--ink); }
 .mini-gear:active { transform: scale(0.92); }
 
@@ -1350,11 +1359,18 @@ body.mode-full .card { display: contents; }
 .drag-handle:active { cursor: grabbing; }
 
 .todo-item.is-dragging {
-  opacity: 0.42;
-  box-shadow: 0 10px 24px -12px rgba(21, 31, 66, 0.5);
+  opacity: 0.72;
+  transform: scale(1.015);
+  box-shadow: 0 12px 28px -12px rgba(21, 31, 66, 0.45);
 }
-.todo-item.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
-.todo-item.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.todo-item.drop-before { box-shadow: inset 0 2.5px 0 var(--accent), 0 0 0 1px rgba(47, 107, 255, 0.18); }
+.todo-item.drop-after { box-shadow: inset 0 -2.5px 0 var(--accent), 0 0 0 1px rgba(47, 107, 255, 0.18); }
+.todo-item.drop-pulse { animation: drop-pulse 0.18s var(--ease); }
+@keyframes drop-pulse {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(2px); }
+  100% { transform: translateY(0); }
+}
 
 /* ---------- 快速语法提示 ---------- */
 .parse-hint {
@@ -2114,7 +2130,6 @@ body { background: var(--canvas); }
   box-shadow: none;
 }
 .todo-item.is-overdue { background: #fff5f5; border-color: #ffd9db; }
-.todo-item.is-dragging { box-shadow: none; }
 
 .check {
   background: var(--surface);
@@ -3158,7 +3173,8 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
   68%  { transform: scale(0.92); }
   100% { transform: scale(1); }
 }
-.todo-item.is-completing { pointer-events: none; overflow: hidden; animation: item-complete 0.38s var(--ease) forwards; }
+/* 先划掉标题 260ms，再淡出右移退场，最后补位（对齐手机版节奏） */
+.todo-item.is-completing { pointer-events: none; overflow: hidden; animation: item-complete 0.38s var(--ease) 0.22s forwards; }
 @keyframes item-complete {
   0%   { opacity: 1; transform: translateX(0) scale(1); }
   55%  { opacity: 0.72; transform: translateX(12px) scale(0.99); }
@@ -3203,6 +3219,86 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
   font: inherit; color: var(--ink);
 }
 .sub-modal .primary-btn { min-width: 96px; white-space: nowrap; }
+
+/* ============================================================
+   删除撤销条（对齐手机版：5 秒内一键恢复原位置与状态）
+   ============================================================ */
+.undo-bar {
+  position: absolute;
+  z-index: 40;
+  left: 14px; right: 14px; bottom: 48px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 11px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(23, 27, 46, 0.10);
+  box-shadow: 0 8px 24px -10px rgba(20, 30, 70, 0.32);
+  backdrop-filter: blur(8px);
+  font-size: 12px; color: var(--ink);
+  animation: undo-in 0.2s var(--ease) both;
+}
+body.mode-full .undo-bar { left: auto; right: 20px; bottom: 16px; width: 320px; }
+.undo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo-btn {
+  flex: none; border: 0; border-radius: 8px; padding: 5px 12px;
+  background: var(--accent); color: #fff; font: inherit; font-weight: 600;
+  cursor: pointer;
+}
+.undo-btn:hover { background: #1d4ed8; }
+.undo-btn:active { transform: scale(0.96); }
+.undo-track {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: rgba(47, 107, 255, 0.14);
+  border-radius: 0 0 12px 12px; overflow: hidden;
+}
+.undo-track i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; }
+@keyframes undo-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ============================================================
+   全部完成庆祝：空态切换为祝贺文案 + 今日完成数 + 轻量礼花
+   ============================================================ */
+.empty.is-celebrate .empty-art { color: var(--accent); }
+.empty.is-celebrate .empty-title { color: var(--accent); font-weight: 700; }
+.empty.is-celebrate .empty-sub { color: var(--ink-2); }
+.celebrate-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  z-index: 39;
+  pointer-events: none;
+}
+
+/* ============================================================
+   任务行右键菜单：置顶 / 优先级 / 提醒 / 复制 / 删除
+   ============================================================ */
+.ctx-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 136px;
+  padding: 5px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(23, 27, 46, 0.10);
+  box-shadow: 0 12px 32px -10px rgba(20, 30, 70, 0.34);
+  backdrop-filter: blur(10px);
+  animation: fade-in 0.12s var(--ease) both;
+}
+.ctx-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ctx-menu button:hover { background: var(--accent-soft); color: var(--accent); }
+.ctx-menu button.is-danger:hover { background: var(--danger-bg); color: var(--danger); }
+.ctx-sep { height: 1px; margin: 4px 6px; background: var(--line); }
 
 </style>
 </head>
@@ -3288,7 +3384,7 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
       </button>
       <h2>设置</h2>
-      <span class="set-ver" id="appVersion">v—</span>
+      <span class="set-ver" id="appVersion">v1.9.4</span>
     </div>
   </header>
 
@@ -3334,7 +3430,7 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
       <div class="set-list">
         <div class="set-row">
           <span class="set-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>
-          <span class="set-text"><b>卡片视图</b><small>开启后切换为卡片式首页与日历视图，底栏同步变更</small></span>
+          <span class="set-text"><b>卡片视图</b><small>开启后切换为卡片首页与日历视图</small></span>
           <button class="switch" id="setCardView" role="switch" aria-checked="false"><i></i></button>
         </div>
         <div class="set-row">
@@ -3568,6 +3664,12 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
           <button class="chip" data-filter="overdue">逾期</button>
           <button class="chip" data-filter="done">完成</button>
         </div>
+        <!-- 小窗卡片视图的切页胶囊（侧栏在小窗下隐藏，这里提供星标/计划/已完成） -->
+        <div class="chips" id="cardChips" hidden>
+          <button class="chip is-active" data-cardtab="star">星标</button>
+          <button class="chip" data-cardtab="plan">计划</button>
+          <button class="chip" data-cardtab="done">已完成</button>
+        </div>
 
         <!-- 添加区 -->
         <div class="composer">
@@ -3626,8 +3728,8 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
                 <path d="M42 66h36" opacity=".5"/>
               </svg>
             </div>
-            <p class="empty-title">这里空空如也</p>
-            <p class="empty-sub">在上方输入框写下第一条待办吧</p>
+            <p class="empty-title" id="emptyTitle">这里空空如也</p>
+            <p class="empty-sub" id="emptySub">在上方输入框写下第一条待办吧</p>
           </div>
         </div>
 
@@ -3644,6 +3746,29 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
               <path d="M12 3.2l1.5 2.2 2.6-.6.6 2.6 2.2 1.5-1.2 2.4 1.2 2.4-2.2 1.5-.6 2.6-2.6-.6L12 20.8l-1.5-2.2-2.6.6-.6-2.6-2.2-1.5 1.2-2.4-1.2-2.4 2.2-1.5.6-2.6 2.6.6z"/>
             </svg>
           </button>
+        </div>
+
+        <!-- 删除撤销条（对齐手机版：5 秒内可恢复原位置与状态） -->
+        <div class="undo-bar" id="undoBar" hidden>
+          <span class="undo-text" id="undoText">已删除</span>
+          <button type="button" class="undo-btn" id="undoBtn">撤销</button>
+          <div class="undo-track"><i id="undoFill"></i></div>
+        </div>
+
+        <!-- 全部完成时的轻量礼花层（不拦截点击） -->
+        <canvas class="celebrate-canvas" id="celebrateCanvas" hidden></canvas>
+
+        <!-- 任务行右键菜单 -->
+        <div class="ctx-menu" id="ctxMenu" hidden>
+          <button type="button" data-ctx="pin" id="ctxPin">置顶</button>
+          <div class="ctx-sep"></div>
+          <button type="button" data-ctx="priority" data-priority="high">高优先级</button>
+          <button type="button" data-ctx="priority" data-priority="medium">中优先级</button>
+          <button type="button" data-ctx="priority" data-priority="low">低优先级</button>
+          <div class="ctx-sep"></div>
+          <button type="button" data-ctx="remind">设提醒时间…</button>
+          <button type="button" data-ctx="copy">复制标题</button>
+          <button type="button" data-ctx="delete" class="is-danger">删除</button>
         </div>
       </div>
     </div>
@@ -5041,6 +5166,59 @@ body.card-view.mode-mini .cgrid { grid-template-columns: 1fr; }
       t('分项弹窗保存给总任务加子任务', function () {
         return A.todos.some(function (x) { return x.title === '子任务Y' && x.parentId === parentX.id; })
           ? true : '没建分项';
+      });
+      A.todos = snap;
+      A.render();
+      if (A.todos.length) {
+        var beforeDel = A.todos.slice();
+        var firstTodo = beforeDel[0];
+        A.removeNow(firstTodo.id);
+        t('删除后显示撤销条', function () {
+          var b = document.getElementById('undoBar');
+          return b && !b.hidden && document.getElementById('undoText').textContent.indexOf('已删除') >= 0
+            ? true : '未显示撤销条';
+        });
+        document.getElementById('undoBtn').click();
+        t('点撤销恢复原位置与状态', function () {
+          return A.todos.length === beforeDel.length && A.todos[0].id === firstTodo.id &&
+            A.todos[0].title === firstTodo.title ? true : '未恢复';
+        });
+        A.todos = snap;
+        A.render();
+      }
+      // 完成划掉动画、右键菜单、全完成庆祝
+      A.todos = [
+        {id:'c1',title:'唯一待办',priority:'medium',due:'2027-01-01',time:'',repeat:'none',note:'',done:false,createdAt:1,category:'收集箱',order:0}
+      ];
+      A.render();
+      var row = document.querySelector('.todo-item[data-id="c1"]');
+      if (row) {
+        var ev = new MouseEvent('contextmenu', { bubbles: true, clientX: 80, clientY: 120 });
+        row.dispatchEvent(ev);
+        t('右键弹出任务菜单', function () {
+          return !document.getElementById('ctxMenu').hidden &&
+            document.getElementById('ctxPin').textContent === '置顶' ? true : '未弹出';
+        });
+        document.getElementById('ctxMenu').querySelector('[data-ctx="priority"][data-priority="high"]').click();
+        t('右键设高优先级生效', function () {
+          return A.todos[0] && A.todos[0].priority === 'high' ? true : '未改';
+        });
+      }
+      var pendingChip = document.querySelector('.chip[data-filter="pending"]');
+      if (pendingChip) pendingChip.click();
+      A.toggle('c1');
+      t('勾选完成先划掉再淡出', function () {
+        var r = document.querySelector('.todo-item[data-id="c1"]');
+        return r && r.classList.contains('is-done') &&
+          r.classList.contains('is-completing') ? true : '未进入划掉退场';
+      });
+      A.todos.forEach(function (x) { x.done = true; });
+      A.render();
+      t('全部完成时显示庆祝画面与今日完成数', function () {
+        var em = document.getElementById('emptyState');
+        var sub = document.getElementById('emptySub').textContent;
+        return !em.hidden && em.classList.contains('is-celebrate') &&
+          sub.indexOf('今日已完成') >= 0 ? true : '未显示庆祝';
       });
       A.todos = snap;
       A.render();

@@ -1,0 +1,4 @@
+# 直接依赖固定版本，避免换机/重装后 pywebview 事件机制变化导致 JS 桥接失效
+pywebview==6.2.1
+pyinstaller==6.22.3
+pillow==13.0.0

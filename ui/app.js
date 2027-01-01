@@ -104,6 +104,10 @@
   var el = {
     list: $('todoList'),
     empty: $('emptyState'),
+    emptyTitle: $('emptyTitle'),
+    celebrateCanvas: $('celebrateCanvas'),
+    ctxMenu: $('ctxMenu'),
+    ctxPin: $('ctxPin'),
     inputText: $('inputText'),
     inputDate: $('inputDate'),
     inputRepeat: $('inputRepeat'),
@@ -201,7 +205,13 @@
     miniCount: $('miniCount'),
     miniFill: $('miniFill'),
     miniStat: $('miniStat'),
+    undoBar: $('undoBar'),
+    undoText: $('undoText'),
+    undoBtn: $('undoBtn'),
+    undoFill: $('undoFill'),
     chips: $('filterChips'),
+    cardChips: $('cardChips'),
+    emptySub: $('emptySub'),
     navCard: $('navCard'),
     navNormal: $('navNormal'),
     inputCategory: $('inputCategory'),
@@ -1004,6 +1014,14 @@
     }
   }
 
+  /** 小窗下侧栏隐藏：卡片视图改用顶部三段胶囊切页，普通视图用筛选胶囊 */
+  function syncMiniTabs() {
+    var on = !!winState.card_view;
+    var mini = isMiniMode();
+    if (el.chips) el.chips.hidden = on || !mini;
+    if (el.cardChips) el.cardChips.hidden = !(on && mini);
+  }
+
   function applyViewMode() {
     var on = !!winState.card_view;
     document.body.classList.toggle('card-view', on);
@@ -1011,16 +1029,28 @@
     if (el.navNormal) el.navNormal.hidden = on;
     if (el.categoryField) el.categoryField.hidden = !winState.category_on;
     if (el.editCategoryField) el.editCategoryField.hidden = !winState.category_on;
-    if (el.chips) el.chips.hidden = on;
+    syncMiniTabs();
     syncNavActive();
     if (typeof render === 'function') render();
+  }
+
+  function selectCardTab(next) {
+    if (next === cardTab) return;
+    cardTab = next;
+    cardSelCat = '';
+    render();
+    scrollListTop();
   }
 
   function renderCardView() {
     var frag = document.createDocumentFragment();
     var titles = { star: '星标', plan: '计划', done: '已完成' };
     if (el.heroTitle) el.heroTitle.textContent = titles[cardTab] || '星标';
-    if (el.heroSub) el.heroSub.textContent = todos.filter(function (x) { return !x.done; }).length + ' 项未完成';
+    if (el.heroSub) {
+      el.heroSub.textContent = cardTab === 'done'
+        ? todos.filter(function (x) { return x.done; }).length + ' 项已完成'
+        : todos.filter(function (x) { return !x.done; }).length + ' 项未完成';
+    }
     if (cardTab === 'plan') renderPlanCards(frag);
     else if (cardTab === 'done') renderDoneCards(frag);
     else renderStarCards(frag);
@@ -1032,19 +1062,15 @@
     syncNavActive();
   }
 
-  /* 卡片视图事件委托 */
-  if (el.navCard) {
-    el.navCard.addEventListener('click', function (e) {
+  /* 卡片视图事件委托（侧栏三段 + 小窗三段胶囊共用） */
+  [el.navCard, el.cardChips].forEach(function (root) {
+    if (!root) return;
+    root.addEventListener('click', function (e) {
       var b = e.target.closest('[data-cardtab]');
       if (!b) return;
-      var next = b.getAttribute('data-cardtab');
-      if (next === cardTab) return;
-      cardTab = next;
-      cardSelCat = '';
-      render();
-      scrollListTop();
+      selectCardTab(b.getAttribute('data-cardtab'));
     });
-  }
+  });
   if (el.list) {
     el.list.addEventListener('click', function (e) {
       var cat = e.target.closest('[data-cat]');
@@ -1106,6 +1132,7 @@
     });
   }
 
+  var wasAllDone = false;
   function render(opts) {
     if (winState.card_view) { renderCardView(); return; }
     // 分项紧跟在大项下方显示，不单独出现在顶层；排序跟随大项
@@ -1155,10 +1182,76 @@
     el.list.appendChild(frag);
 
     el.empty.hidden = list.length > 0;
+    var allDone = todos.length > 0 && todos.every(function (x) { return x.done; });
+    // 「未完成 / 今天」筛选下全做完才会一片空白，此时给庆祝画面与今日完成数
+    var celebrate = allDone && (filter === 'pending' || filter === 'today');
+    el.empty.classList.toggle('is-celebrate', celebrate);
+    if (el.emptyTitle) el.emptyTitle.textContent = celebrate ? '全部完成，太棒了！' : '这里空空如也';
+    if (el.emptySub) {
+      if (celebrate) {
+        var todayN = todos.filter(function (x) {
+          if (!x.done) return false;
+          if (!x.doneAt) return true;
+          return new Date(x.doneAt).toDateString() === new Date().toDateString();
+        }).length;
+        el.emptySub.textContent = '今日已完成 ' + todayN + ' 项 · 点右下角 ＋ 继续记点什么';
+      } else {
+        el.emptySub.textContent = isMiniMode()
+          ? '点右下角 ＋ 写下第一条待办吧'
+          : '在上方输入框写下第一条待办吧';
+      }
+    }
+    if (celebrate && !wasAllDone && !prefersReducedMotion()) playCelebrate();
+    wasAllDone = celebrate;
     el.list.style.display = list.length ? '' : 'none';
 
     if (doFlip) flipIn(before);
     updateStats(list);
+  }
+
+  /** 全部完成时的轻量礼花：纯 Canvas 覆盖层，不拦截点击，约 1.2 秒淡出 */
+  function playCelebrate() {
+    var cv = el.celebrateCanvas;
+    if (!cv || !cv.parentElement) return;
+    var host = cv.parentElement;
+    var w = host.clientWidth, h = host.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = w * dpr; cv.height = h * dpr;
+    cv.hidden = false;
+    var ctx = cv.getContext('2d');
+    if (!ctx) { cv.hidden = true; return; }
+    ctx.scale(dpr, dpr);
+    var colors = ['#2f6bff', '#35c08a', '#f5a524', '#ff5a5f', '#8b5cf6'];
+    var parts = [];
+    for (var i = 0; i < 42; i++) {
+      parts.push({
+        x: w * (0.3 + Math.random() * 0.4), y: h * 0.72,
+        vx: (Math.random() - 0.5) * 260, vy: -160 - Math.random() * 220,
+        r: 2 + Math.random() * 2.5, c: colors[i % colors.length], rot: Math.random() * 6.28
+      });
+    }
+    var start = performance.now();
+    function frame(now) {
+      var t = (now - start) / 1000;
+      ctx.clearRect(0, 0, w, h);
+      if (t > 1.25) { cv.hidden = true; return; }
+      parts.forEach(function (p) {
+        p.vy += 460 * 0.016;
+        p.x += p.vx * 0.016;
+        p.y += p.vy * 0.016;
+        p.rot += 0.05;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - t / 1.25) * 0.85;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.c;
+        ctx.fillRect(-p.r, -p.r * 0.6, p.r * 2, p.r * 1.2);
+        ctx.restore();
+      });
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
   }
 
   function flipIn(before) {
@@ -1380,7 +1473,7 @@
     var lastDropLi = null;
     function clearDropMark() {
       if (lastDropLi) {
-        lastDropLi.classList.remove('drop-before', 'drop-after');
+        lastDropLi.classList.remove('drop-before', 'drop-after', 'drop-pulse');
         lastDropLi = null;
       }
     }
@@ -1419,6 +1512,10 @@
       if (lastDropLi !== li) {
         clearDropMark();
         lastDropLi = li;
+        // 落点切换时轻弹一下，拖动过程有明确吸附反馈
+        li.classList.remove('drop-pulse');
+        void li.offsetWidth;
+        li.classList.add('drop-pulse');
       }
       var r = li.getBoundingClientRect();
       var after = (e.clientY - r.top) > r.height / 2;
@@ -1508,15 +1605,18 @@
     setFill(el.miniFill, pct);
     if (el.miniStat) el.miniStat.textContent = sDone + ' / ' + sTotal + ' 完成';
 
-    el.heroTitle.textContent = heroTitleText();
-    // render 已经 filter + sort 过了，别再算一遍
-    var shown = shownList ? shownList.length : visibleTodos().length;
-    if (filter === 'done') {
-      el.heroSub.textContent = shown + ' 项已完成';
-    } else if (filter === 'all') {
-      el.heroSub.textContent = '共 ' + shown + ' 项 · ' + pending + ' 项未完成';
-    } else {
-      el.heroSub.textContent = shown + ' 项待处理';
+    // 卡片视图的标题/副标题由 renderCardView 按 cardTab 设置，别在这里覆盖回「全部待办」
+    if (!winState.card_view) {
+      el.heroTitle.textContent = heroTitleText();
+      // render 已经 filter + sort 过了，别再算一遍
+      var shown = shownList ? shownList.length : visibleTodos().length;
+      if (filter === 'done') {
+        el.heroSub.textContent = shown + ' 项已完成';
+      } else if (filter === 'all') {
+        el.heroSub.textContent = '共 ' + shown + ' 项 · ' + pending + ' 项未完成';
+      } else {
+        el.heroSub.textContent = shown + ' 项待处理';
+      }
     }
   }
 
@@ -1660,6 +1760,7 @@
     if (minOrder !== null) task.order = minOrder - 10;
 
     todos.unshift(task);
+    hideUndoBar();   // 新增任务会改变数组下标，撤销条的原位置不再安全
     enterIds[task.id] = 1;
 
     el.inputText.value = '';
@@ -1746,7 +1847,7 @@
     });
     var delay = prefersReducedMotion()
       ? 0
-      : (willDisappear ? 390 : (nowDone ? 330 : 220));
+      : (willDisappear ? 620 : (nowDone ? 330 : 220));
     if (delay) {
       setTimeout(function () {
         ids.forEach(function (cid) { delete completingIds[cid]; });
@@ -1776,27 +1877,75 @@
   }
 
   /** 真正从数据里删掉（退场动画结束后、或系统要求减少动画时走这里）。 */
+  /* ---------- 删除撤销（对齐手机版 5 秒撤销条） ---------- */
+  var undoState = { entries: [], timer: null, deadline: 0 };
+
+  function captureUndo(predicate) {
+    var entries = [];
+    todos.forEach(function (t, i) {
+      if (predicate(t)) entries.push({ index: i, todo: t });
+    });
+    return entries;
+  }
+
+  function hideUndoBar() {
+    if (undoState.timer) { clearInterval(undoState.timer); undoState.timer = null; }
+    undoState.entries = [];
+    if (el.undoBar) el.undoBar.hidden = true;
+  }
+
+  function showUndoBar(entries, label) {
+    hideUndoBar();
+    if (!entries.length) return;
+    undoState.entries = entries;
+    undoState.deadline = Date.now() + 5000;
+    if (el.undoText) el.undoText.textContent = label;
+    if (el.undoFill) el.undoFill.style.transform = 'scaleX(1)';
+    if (el.undoBar) el.undoBar.hidden = false;
+    undoState.timer = setInterval(function () {
+      var left = undoState.deadline - Date.now();
+      if (left <= 0) { hideUndoBar(); return; }
+      if (el.undoFill) el.undoFill.style.transform = 'scaleX(' + (left / 5000) + ')';
+    }, 60);
+  }
+
+  function performUndo() {
+    var entries = undoState.entries;
+    if (!entries.length) return;
+    hideUndoBar();
+    entries.slice().sort(function (a, b) { return a.index - b.index; })
+      .forEach(function (e) { todos.splice(Math.min(e.index, todos.length), 0, e.todo); });
+    save();
+    render();
+    toast('已撤销删除');
+  }
+  if (el.undoBtn) el.undoBtn.addEventListener('click', performUndo);
+
   function removeNow(id) {
     delete leavingIds[id];
     var at = -1;
     for (var k = 0; k < todos.length; k++) if (todos[k].id === id) { at = k; break; }
     if (at < 0) return false;
     var name = todos[at].title;
-    // 大项删除时连带删除其分项，避免留下找不到父项的孤儿
-    var kidCount = 0;
-    todos = todos.filter(function (x) {
-      if (x.parentId === id) { kidCount++; return false; }
-      return true;
+    // 大项删除时连带删除其分项，撤销时也要一起原样恢复
+    var targets = {};
+    targets[id] = 1;
+    var entries = captureUndo(function (x) {
+      if (x.parentId === id) { targets[x.id] = 1; return true; }
+      return !!targets[x.id];
     });
-    todos.splice(at, 1);
+    var kidCount = entries.length - 1;
+    todos = todos.filter(function (x) { return !targets[x.id]; });
     if (activeParentId === id || (activeParentId && !findTodo(activeParentId))) {
       activeParentId = '';
       syncParentHint();
     }
     save();
     render();
-    toast('已删除：' + (name.length > 18 ? name.slice(0, 18) + '…' : name)
-      + (kidCount ? '（含 ' + kidCount + ' 个分项）' : ''));
+    var label = '已删除：' + (name.length > 18 ? name.slice(0, 18) + '…' : name)
+      + (kidCount ? '（含 ' + kidCount + ' 个分项）' : '');
+    showUndoBar(entries, label);
+    toast(label);
     return true;
   }
 
@@ -1834,12 +1983,83 @@
   }
 
   function clearDone() {
-    var n = 0;
-    todos = todos.filter(function (t) { if (t.done) { n++; return false; } return true; });
+    var entries = captureUndo(function (t) { return t.done; });
+    var n = entries.length;
     if (!n) { toast('没有已完成的待办'); return; }
+    todos = todos.filter(function (t) { return !t.done; });
     save();
     render();
+    showUndoBar(entries, '已清除 ' + n + ' 项已完成');
     toast('已清除 ' + n + ' 项已完成');
+  }
+
+  /* ---------- 任务行右键菜单 ---------- */
+  var ctxTodoId = '';
+  function closeCtxMenu() {
+    if (el.ctxMenu) el.ctxMenu.hidden = true;
+    ctxTodoId = '';
+  }
+  function fallbackCopy(text, cb) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      cb && cb();
+    } catch (e) { toast('复制失败'); }
+  }
+  if (el.ctxMenu) {
+    document.addEventListener('contextmenu', function (e) {
+      var li = e.target && e.target.closest ? e.target.closest('.todo-item') : null;
+      if (!li) { closeCtxMenu(); return; }
+      var id = li.getAttribute('data-id');
+      var t = findTodo(id);
+      if (!t) { closeCtxMenu(); return; }
+      e.preventDefault();
+      ctxTodoId = id;
+      if (el.ctxPin) el.ctxPin.textContent = t.pinned ? '取消置顶' : '置顶';
+      el.ctxMenu.hidden = false;
+      var w = el.ctxMenu.offsetWidth, h = el.ctxMenu.offsetHeight;
+      el.ctxMenu.style.left = Math.max(4, Math.min(e.clientX, window.innerWidth - w - 6)) + 'px';
+      el.ctxMenu.style.top = Math.max(4, Math.min(e.clientY, window.innerHeight - h - 6)) + 'px';
+    });
+    el.ctxMenu.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-ctx]');
+      if (!btn || !ctxTodoId) return;
+      var id = ctxTodoId, act = btn.getAttribute('data-ctx'), t = findTodo(id);
+      closeCtxMenu();
+      if (!t) return;
+      if (act === 'pin') { togglePin(id); return; }
+      if (act === 'priority') {
+        var p = btn.getAttribute('data-priority');
+        t.priority = p;
+        todos.forEach(function (k) { if (k.parentId === id) k.priority = p; });
+        save(); render();
+        toast('优先级已改为' + (p === 'high' ? '高' : p === 'low' ? '低' : '中'));
+        return;
+      }
+      if (act === 'remind') {
+        openModal(id);
+        setTimeout(function () { if (el.editTime) el.editTime.focus(); }, 60);
+        return;
+      }
+      if (act === 'copy') {
+        var done = function () { toast('已复制标题'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(t.title).then(done).catch(function () {
+            fallbackCopy(t.title, done);
+          });
+        } else fallbackCopy(t.title, done);
+        return;
+      }
+      if (act === 'delete') { remove(id); }
+    });
+    document.addEventListener('mousedown', function (e) {
+      if (!el.ctxMenu.hidden && !el.ctxMenu.contains(e.target)) closeCtxMenu();
+    });
+    window.addEventListener('scroll', closeCtxMenu, true);
   }
 
   /* ---------- 弹窗 ---------- */
@@ -2288,6 +2508,13 @@
 
   /* ---------- 更新日志（内置，离线可看） ---------- */
   var CHANGELOG = [
+    { v: 'v1.9.5', d: '2027-01-01', items: [
+      '【新增】删除后 5 秒撤销条、任务行右键菜单（置顶/优先级/提醒/复制/删除）、全部完成庆祝画面与今日完成数',
+      '【新增】依赖锁版本 requirements.txt 与 GitHub Actions CI',
+      '【修复】更新下载链接指向 xixi-todo-desktop；更新下载与 WebDAV 严格校验证书，更新包校验 SHA-256',
+      '【修复】双端同时修改时暂停自动覆盖并提示选择；轮询改只拉 meta；多屏按各屏 DPI 换算；安装包检查 WebView2',
+      '【优化】勾选完成先划掉标题再淡出补位；拖拽放大阴影与落点轻弹吸附'
+    ]},
     { v: 'v1.9.4', d: '2026-12-30', items: [
       '【新增】卡片视图分组列表增加行间距与分项独立缩进小卡，展开分项后不再拥挤',
       '【修复】修复卡片视图每行任务挤在一起的问题；周视图「N 项 / 还有 N 项」改按大项计数',
@@ -2649,7 +2876,11 @@
     el.updCancel.textContent = '取消';
 
     var urls = updateUrls(updState.data && updState.data.downloads);
-    callApi('download_update', JSON.stringify(urls)).then(function (raw) {
+    var payload = {
+      urls: urls,
+      sha256: (updState.data && updState.data.sha256) || ''
+    };
+    callApi('download_update', JSON.stringify(payload)).then(function (raw) {
       var r = parseState(raw);
       if (!r || !r.ok) {
         updState.busy = false;
@@ -2920,6 +3151,10 @@
       el.logMask.hidden = true;
       return;
     }
+    if (e.key === 'Escape' && el.ctxMenu && !el.ctxMenu.hidden) {
+      closeCtxMenu();
+      return;
+    }
     if (e.key === 'Escape' && el.dlgMask && !el.dlgMask.hidden) {
       e.preventDefault();
       closeDialog(null);
@@ -3035,18 +3270,31 @@
     return document.body.classList.contains('mode-mini');
   }
 
+  var composerFocusTimer = null;
   function openComposer() {
     if (!isMiniMode()) {
       if (el.inputText) el.inputText.focus();
       return;
     }
     document.body.classList.add('is-adding');
-    setTimeout(function () {
-      if (el.inputText) el.inputText.focus();
+    // 抽屉从底部浮出，列表滚到底让最后一条不被挡住；
+    // list-wrap 的 padding-bottom 有 0.2s 过渡，过渡结束后再补滚一次
+    var wrap = el.list && el.list.parentElement;
+    if (wrap) {
+      wrap.scrollTop = wrap.scrollHeight;
+      setTimeout(function () {
+        if (document.body.classList.contains('is-adding') && wrap) wrap.scrollTop = wrap.scrollHeight;
+      }, 240);
+    }
+    if (composerFocusTimer) clearTimeout(composerFocusTimer);
+    composerFocusTimer = setTimeout(function () {
+      composerFocusTimer = null;
+      if (document.body.classList.contains('is-adding') && el.inputText) el.inputText.focus();
     }, 80);
   }
 
   function closeComposer() {
+    if (composerFocusTimer) { clearTimeout(composerFocusTimer); composerFocusTimer = null; }
     document.body.classList.remove('is-adding');
     resetIdleTimer();
   }
@@ -3260,6 +3508,7 @@
     if (st.state === 'pushing') return '正在上传…';
     if (st.state === 'pulling') return '正在拉取…';
     if (st.state === 'error') return '同步失败：' + String(st.msg || '').slice(0, 18);
+    if (st.state === 'conflict') return '同步冲突，待处理';
     if (st.state === 'ok' && st.at) {
       var d = new Date(st.at);
       var hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
@@ -3278,7 +3527,8 @@
     }).catch(function () {});
   }
 
-  /** 同步结果落地：待办有变化重读待办，分类有变化重读分类定义。 */
+  /** 同步结果落地：待办有变化重读待办，分类有变化重读分类定义；冲突时让用户选保留哪边。 */
+  var syncConflictShowing = false;
   function applySyncResult(r) {
     var tasks = [];
     if (r && r.changed) {
@@ -3289,6 +3539,26 @@
       }));
     }
     if (r && r.catChanged) tasks.push(loadCategoriesFromApi());
+    // 手机和电脑同时改过：不静默覆盖，给一次明确选择
+    if (r && r.conflict && !syncConflictShowing) {
+      syncConflictShowing = true;
+      askConfirm(
+        '发现同步冲突',
+        '手机和电脑同时修改了待办，已暂停自动覆盖，两边数据都还在。\n'
+          + '「确定」= 保留电脑版并上传到云端；「取消」= 用云端版本覆盖电脑版。',
+        '保留电脑版'
+      ).then(function (keepLocal) {
+        syncConflictShowing = false;
+        var api = keepLocal ? 'sync_push' : 'sync_pull';
+        var arg = keepLocal ? '' : '1';
+        return callApi(api, arg).then(function (raw) {
+          var res = {};
+          try { res = JSON.parse(raw || '{}'); } catch (e) { res = {}; }
+          return applySyncResult(res);
+        });
+      }).then(function () { refreshSyncState(); })
+        .catch(function () { syncConflictShowing = false; refreshSyncState(); });
+    }
     return Promise.all(tasks);
   }
 
@@ -3332,7 +3602,7 @@
       var st = {};
       try { st = JSON.parse(raw || '{}'); } catch (e) { return; }
       if (!st.ready) return;
-      return callApi('sync_pull', '0').then(function (raw2) {
+      return callApi('sync_poll', '').then(function (raw2) {
         var r = {};
         try { r = JSON.parse(raw2 || '{}'); } catch (e) { return; }
         return applySyncResult(r);
@@ -3517,7 +3787,7 @@
     for (var i = 0; i < all.length; i++) {
       all[i].classList.toggle('is-active', all[i].getAttribute('data-filter') === filter);
     }
-    var ct = document.querySelectorAll('#navCard [data-cardtab]');
+    var ct = document.querySelectorAll('[data-cardtab]');
     for (var j = 0; j < ct.length; j++) {
       ct[j].classList.toggle('is-active', ct[j].getAttribute('data-cardtab') === cardTab);
     }
@@ -3641,6 +3911,7 @@
     document.body.classList.toggle('mode-full', !isMini);
     if (!isMini) closeComposer();
     if (el.btnMode) el.btnMode.title = isMini ? '切换到完整视图' : '收成桌面小卡片';
+    syncMiniTabs();
     syncNavActive();
 
     // 只在真的换模式时播，syncWindowState 重复应用同一模式不该闪

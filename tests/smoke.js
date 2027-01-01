@@ -1201,6 +1201,59 @@
       });
       A.todos = snap;
       A.render();
+      if (A.todos.length) {
+        var beforeDel = A.todos.slice();
+        var firstTodo = beforeDel[0];
+        A.removeNow(firstTodo.id);
+        t('删除后显示撤销条', function () {
+          var b = document.getElementById('undoBar');
+          return b && !b.hidden && document.getElementById('undoText').textContent.indexOf('已删除') >= 0
+            ? true : '未显示撤销条';
+        });
+        document.getElementById('undoBtn').click();
+        t('点撤销恢复原位置与状态', function () {
+          return A.todos.length === beforeDel.length && A.todos[0].id === firstTodo.id &&
+            A.todos[0].title === firstTodo.title ? true : '未恢复';
+        });
+        A.todos = snap;
+        A.render();
+      }
+      // 完成划掉动画、右键菜单、全完成庆祝
+      A.todos = [
+        {id:'c1',title:'唯一待办',priority:'medium',due:'2027-01-01',time:'',repeat:'none',note:'',done:false,createdAt:1,category:'收集箱',order:0}
+      ];
+      A.render();
+      var row = document.querySelector('.todo-item[data-id="c1"]');
+      if (row) {
+        var ev = new MouseEvent('contextmenu', { bubbles: true, clientX: 80, clientY: 120 });
+        row.dispatchEvent(ev);
+        t('右键弹出任务菜单', function () {
+          return !document.getElementById('ctxMenu').hidden &&
+            document.getElementById('ctxPin').textContent === '置顶' ? true : '未弹出';
+        });
+        document.getElementById('ctxMenu').querySelector('[data-ctx="priority"][data-priority="high"]').click();
+        t('右键设高优先级生效', function () {
+          return A.todos[0] && A.todos[0].priority === 'high' ? true : '未改';
+        });
+      }
+      var pendingChip = document.querySelector('.chip[data-filter="pending"]');
+      if (pendingChip) pendingChip.click();
+      A.toggle('c1');
+      t('勾选完成先划掉再淡出', function () {
+        var r = document.querySelector('.todo-item[data-id="c1"]');
+        return r && r.classList.contains('is-done') &&
+          r.classList.contains('is-completing') ? true : '未进入划掉退场';
+      });
+      A.todos.forEach(function (x) { x.done = true; });
+      A.render();
+      t('全部完成时显示庆祝画面与今日完成数', function () {
+        var em = document.getElementById('emptyState');
+        var sub = document.getElementById('emptySub').textContent;
+        return !em.hidden && em.classList.contains('is-celebrate') &&
+          sub.indexOf('今日已完成') >= 0 ? true : '未显示庆祝';
+      });
+      A.todos = snap;
+      A.render();
     } catch (e) { R.push("ERR 分项检查 :: " + e.message); }
   }
   setTimeout(run, 1400);

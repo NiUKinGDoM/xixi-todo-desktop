@@ -8,7 +8,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 
 | 平台 | 当前版本 | 下载资产 | 说明 |
 |---|---|---|---|
-| **电脑版（Windows）** | **v1.9.4** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
+| **电脑版（Windows）** | **v1.9.5** | [`xixi-todo-setup.exe`](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases/latest/download/xixi-todo-setup.exe) | 安装包约 12 MB，无需管理员权限，约 79 MB 内存 |
 
 > 版本清单见 [`version.json`](version.json)。详细更新说明见
 > [GitHub Releases](https://github.com/NiUKinGDoM/xixi-todo-desktop/releases)。
@@ -41,7 +41,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 |---|---|---|
 | 平台 | Windows | Android 7.0（API 24）+ |
 | 技术 | Python + WebView2 | Kotlin + Compose 原生 |
-| 版本 | 三段式（当前 `1.9.4`，每段 0–10） | 四段式（当前 `1.0.6.10`，每段 0–10，由 versionCode 进位） |
+| 版本 | 三段式（当前 `1.9.5`，每段 0–10） | 四段式（当前 `1.0.6.10`，每段 0–10，由 versionCode 进位） |
 | 安装包 | `xixi-todo-setup.exe` | `xixi-todo-android.apk` |
 | 更新清单 | `version.json` | `version-android.json` |
 | 视觉 | 扁平化（纯色底、1px 分隔线） | Liquid 玻璃（真折射 + 手绘图标） |
@@ -105,14 +105,16 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 | 拖拽排序 | 按住任务左侧把手上下拖，手动调整顺序 |
 | 逾期高亮 | 过期未完成整行标红，标签显示「逾期 N 天」 |
 | 勾选完成 | 点左侧方框切换；重复任务则滚到下一次并记录完成次数 |
-| 编辑 / 删除 | 悬停任务点铅笔 / 垃圾桶图标 |
+| 编辑 / 删除 | 悬停任务点铅笔 / 垃圾桶图标；删除后 5 秒内可点撤销条原位置恢复（含分项） |
+| 右键菜单 | 任务行右键一键置顶 / 改优先级 / 设提醒时间 / 复制标题 / 删除 |
+| 完成与庆祝 | 勾选后先划掉标题再淡出补位；「未完成 / 今天」全部完成时显示庆祝画面、今日完成数与轻量礼花 |
 | 分类筛选 | 全部 / 今天 / 未完成 / 已逾期 / 已完成 |
 | 分类管理 | 设置 → 视图 → 分类管理：新增 / 重命名 / 改色 / 删除分类，分类定义纳入 WebDAV 独立同步 |
 | 卡片视图 | 设置 → 视图开启：星标 / 计划（周·月·年·全部）/ 已完成，分组卡展示分项，关闭时完整保留原界面 |
 | 分项（子任务） | 输入区「分项」按钮先建总任务再连续添加多条，大项行内也可加；分项只填内容，时间/优先级/分类继承大项，各视图可见可直接勾选 |
 | 进度统计 | 完成百分比与逾期数量 |
 | 备份恢复 | 设置 → 导出备份 / 导入恢复（JSON） |
-| WebDAV 云同步 | 坚果云等标准 WebDAV，设置页保存/测试/拉取/上传 + 每 20 秒自动检查云端，与手机版共用 `todos.json` 与 `categories.json` |
+| WebDAV 云同步 | 坚果云等标准 WebDAV，设置页保存/测试/拉取/上传 + 每 20 秒轻量轮询（只拉 meta，无变更不下载整表）；严格校验证书；双端同时修改时暂停覆盖并提示选择保留哪边 |
 | 应用内更新 | 启动自动检查（多源并行取最高版本）、多镜像探速下载，安装包约 12 MB |
 | 开机自启动 | 设置 → 启动 → 开机自启动（安装包安装时也能勾） |
 
@@ -175,6 +177,8 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 
 所以下载走 `version.json` 里的 `downloads.mirrors`：ghfast / gh-proxy / ghproxy.net /
 github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快的那个下。
+所有链接指向 `NiUKinGDoM/xixi-todo-desktop`；下载强制校验证书链与域名，并按
+`version.json` 的 `sha256` 校验安装包哈希，不匹配直接丢弃不安装。
 
 全部源都失败只会提示「检查失败，请检查网络」，不影响正常使用。
 
@@ -209,6 +213,15 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 ---
 
 ## 更新日志
+
+### v1.9.5
+- **新增**：删除后 5 秒撤销条，原位置恢复单条与批量删除（含分项）
+- **新增**：任务行右键菜单（置顶 / 改优先级 / 设提醒时间 / 复制标题 / 删除）
+- **新增**：全部完成时显示庆祝画面、今日完成数与轻量礼花
+- **新增**：依赖锁版本 `requirements.txt` 与 GitHub Actions CI
+- **修复**：更新下载链接全部指向 `xixi-todo-desktop`；更新下载与 WebDAV 严格校验证书链与域名，更新包校验 SHA-256
+- **修复**：双端同时修改时暂停自动覆盖并提示选择保留哪边；20 秒轮询改只拉 meta；多屏按各屏 DPI 换算坐标；安装包检查 WebView2；恢复拖拽阴影
+- **优化**：勾选完成先 260ms 划掉标题再淡出补位；拖拽放大阴影与落点轻弹吸附反馈
 
 ### v1.9.4
 - **新增**：卡片视图分组列表增加行间距与分项独立缩进小卡，展开分项后不再拥挤
@@ -342,7 +355,7 @@ github.moeyy.xyz / gh.llkk.cc / GitHub 官方，六路并行探速后挑最快�
 ```bash
 # 1. 准备环境（只需一次）
 python -m venv venv
-venv\Scripts\pip install pywebview pyinstaller pillow
+venv\Scripts\pip install -r requirements.txt   # 依赖已锁版本，避免换机后桥接行为变化
 
 # 2. 生成图标（改了配色才需要）
 venv\Scripts\python make_icon.py
