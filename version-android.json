@@ -3,7 +3,7 @@
   "version": "1.0.7.0",
   "apk": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.7.0/xixi-todo-android.apk",
   "url": "https://github.com/NiUKinGDoM/xixi-todo-app/releases/download/v1.0.7.0/xixi-todo-android.apk",
-  "notes": "【新增】\n- 桌面小部件：经典清单（默认）、卡片玻璃、极简一行三套样式，设置 → 外观可随时切换\n- 小部件点方框直接勾选完成（重复任务推进、大项联动分项）、点条目打开 App 定位该条、点「＋」快速新建\n- 小部件直读双端共用的 todos.json，与 WebDAV 同步联动，待办变化即时刷新\n【优化】\n- WebDAV 对齐电脑版节奏：20 秒轻量轮询只拉 meta、双端同时修改暂停覆盖并弹窗确认、严格 TLS 与统一同步基准",
+  "notes": "【新增】\n- 桌面小部件：经典清单（默认）、卡片玻璃、极简一行三套样式，设置 → 外观可随时切换\n- 小部件点方框直接勾选完成（重复任务推进、大项联动分项）、点条目打开 App 定位该条、点「＋」快速新建\n- 小部件直读双端共用的 todos.json，与 WebDAV 同步联动，待办变化即时刷新\n【修复】\n- 修复部分启动器按 4×2 分配小部件时裁掉底部行的问题（最小高度提到 180dp）\n- 修复从设置页残留状态点小部件条目时详情弹窗被设置浮层遮挡的问题\n【优化】\n- WebDAV 对齐电脑版节奏：20 秒轻量轮询只拉 meta、双端同时修改暂停覆盖并弹窗确认、严格 TLS 与统一同步基准",
   "published": "2027-01-01T21:18:23",
   "versionCode": 77,
   "date": "2027-01-01"
