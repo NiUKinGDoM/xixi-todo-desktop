@@ -41,7 +41,7 @@ Windows 桌面客户端。**手机版是独立仓库**：[NiUKinGDoM/xixi-todo-a
 |---|---|---|
 | 平台 | Windows | Android 7.0（API 24）+ |
 | 技术 | Python + WebView2 | Kotlin + Compose 原生 |
-| 版本 | 三段式（当前 `1.9.5`，每段 0–10） | 四段式（当前 `1.0.6.10`，每段 0–10，由 versionCode 进位） |
+| 版本 | 三段式（当前 `1.9.5`，每段 0–10） | 四段式（当前 `1.0.7.0`，每段 0–10，由 versionCode 进位） |
 | 安装包 | `xixi-todo-setup.exe` | `xixi-todo-android.apk` |
 | 更新清单 | `version.json` | `version-android.json` |
 | 视觉 | 扁平化（纯色底、1px 分隔线） | Liquid 玻璃（真折射 + 手绘图标） |
